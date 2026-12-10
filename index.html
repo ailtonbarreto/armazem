@@ -425,7 +425,7 @@
             console.error("Não foi possível carregar o modelo GLB:", error);
             loadingScreen.classList.add("is-hidden");
             modelName.textContent = `Falha ao carregar ${name}`;
-            showMessage("Não foi possível carregar o GLB. Verifique a conexão e as permissões de acesso ao arquivo no Google Drive.");
+            showMessage("Não foi possível carregar o GLB");
           },
         );
       }
