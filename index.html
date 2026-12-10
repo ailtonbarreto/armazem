@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#10151c" />
+    <title>Visualizador 3D | LOGTON</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main class="viewer">
+      <div id="canvas-container" class="canvas-container" aria-label="Visualização 3D do modelo"></div>
+      <svg class="vr-lens-overlay" viewBox="0 0 1000 562" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <mask id="vr-lens-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="562">
+            <rect width="1000" height="562" fill="white" />
+            <path
+              fill="black"
+              d="M12 12 C130 -1 360 -1 486 15 C496 17 498 25 497 43 L492 505 C491 532 481 545 459 548 C330 564 155 561 25 544 C12 542 7 534 7 514 L7 45 C7 27 7 16 12 12 Z
+                 M988 12 C870 -1 640 -1 514 15 C504 17 502 25 503 43 L508 505 C509 532 519 545 541 548 C670 564 845 561 975 544 C988 542 993 534 993 514 L993 45 C993 27 993 16 988 12 Z"
+            />
+          </mask>
+        </defs>
+        <rect width="1000" height="562" fill="#030405" mask="url(#vr-lens-mask)" />
+        <path d="M500 20 V542" fill="none" stroke="#111416" stroke-width="8" />
+        <path
+          d="M12 12 C130 -1 360 -1 486 15 C496 17 498 25 497 43 L492 505 C491 532 481 545 459 548 C330 564 155 561 25 544 C12 542 7 534 7 514 L7 45 C7 27 7 16 12 12 Z
+             M988 12 C870 -1 640 -1 514 15 C504 17 502 25 503 43 L508 505 C509 532 519 545 541 548 C670 564 845 561 975 544 C988 542 993 534 993 514 L993 45 C993 27 993 16 988 12 Z"
+          fill="none"
+          stroke="#171a1c"
+          stroke-width="7"
+        />
+      </svg>
+
+      <button id="fullscreen-button" class="icon-button fullscreen-button" type="button" aria-label="Entrar em tela cheia" title="Tela cheia">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" /></svg>
+      </button>
+      <button id="vr-button" class="icon-button vr-button" type="button" aria-label="Ativar visão VR" aria-pressed="false" title="Visão VR para visor de celular">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5A2.5 2.5 0 0 1 5.5 7h13A2.5 2.5 0 0 1 21 9.5v5a2.5 2.5 0 0 1-2.5 2.5h-2.2a2 2 0 0 1-1.6-.8l-1.1-1.4a2 2 0 0 0-3.2 0l-1.1 1.4a2 2 0 0 1-1.6.8H5.5A2.5 2.5 0 0 1 3 14.5z" /><path d="M7.5 11h.01M16.5 11h.01" /></svg>
+        <span>VR</span>
+      </button>
+
+      <section id="loading-screen" class="loading-screen" aria-live="polite">
+        <span class="loading-spinner" role="progressbar" aria-label="Carregando"></span>
+        <span>Carregando Armazem</span>
+      </section>
+
+      <div class="model-info">
+        <span class="status-dot"></span>
+        <span id="model-name">Carregando armazem...</span>
+      </div>
+
+      <section class="position-filter" aria-label="Filtro por posição">
+        <label for="position-search">Posição</label>
+        <div class="position-filter-controls">
+          <select id="position-search">
+            <option value="">Selecione uma posição</option>
+          </select>
+          <button id="clear-position-filter" class="position-filter-clear" type="button" aria-label="Limpar filtro" title="Limpar filtro">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </section>
+
+      <aside class="controls-hint" aria-label="Controles da visualização">
+        <span><kbd>Arrastar</kbd> Girar</span>
+        <span><kbd>Scroll</kbd> Zoom</span>
+        <span><kbd>Botão direito</kbd> Mover</span>
+      </aside>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+
+    <script type="module">
+      import * as THREE from "three";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+      import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+      const container = document.querySelector("#canvas-container");
+      const loadingScreen = document.querySelector("#loading-screen");
+      const modelName = document.querySelector("#model-name");
+      const toast = document.querySelector("#toast");
+      const viewer = document.querySelector(".viewer");
+      const vrButton = document.querySelector("#vr-button");
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#555b62");
+
+      const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 1000);
+      camera.position.set(5, 4, 7);
+      const stereoCamera = new THREE.StereoCamera();
+      const deviceOrientationEuler = new THREE.Euler();
+      const deviceOrientationQuaternion = new THREE.Quaternion();
+      const screenOrientationQuaternion = new THREE.Quaternion();
+      const screenOrientationAxis = new THREE.Vector3(0, 0, 1);
+      const cameraOrientationQuaternion = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      container.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = false;
+      controls.minDistance = 0.2;
+      controls.maxDistance = 300;
+
+      scene.add(new THREE.HemisphereLight(0xdce9ff, 0x303743, 2.2));
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
+      keyLight.position.set(5, 9, 6);
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0x9bbdff, 1.3);
+      fillLight.position.set(-6, 3, -5);
+      scene.add(fillLight);
+
+      const loader = new GLTFLoader();
+      let currentModel = null;
+      let toastTimer;
+      let vrActive = false;
+      const positionSearch = document.querySelector("#position-search");
+      const clearPositionFilter = document.querySelector("#clear-position-filter");
+      const originalMaterials = new WeakMap();
+
+      function normalizeSearchText(value) {
+        return String(value ?? "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .trim();
+      }
+
+      function normalizeAddress(value) {
+        return normalizeSearchText(value).replace(/[\s._/-]+/g, "");
+      }
+
+      function isPositionName(value) {
+        const text = String(value ?? "").trim();
+        return /posição|posicao|position|slot|baia|local|endereco|endereço|address/i.test(text)
+          || /^[a-z]+\d+(?:-\d+){2,}$/i.test(text);
+      }
+
+      function isPositionMetadataKey(key) {
+        return /posição|posicao|position|slot|baia|local|endereco|endereço|address/i.test(String(key));
+      }
+
+      function getObjectNames(model) {
+        const names = new Set();
+        let namedPositionCount = 0;
+
+        model.traverse((object) => {
+          if (object.name && isPositionName(object.name)) {
+            names.add(object.name);
+            namedPositionCount += 1;
+          }
+          if (object.userData && typeof object.userData === "object") {
+            Object.entries(object.userData).forEach(([key, value]) => {
+              if (isPositionMetadataKey(key) && String(value).trim()) {
+                names.add(String(value).trim());
+                namedPositionCount += 1;
+              }
+            });
+          }
+        });
+
+        if (namedPositionCount === 0) {
+          model.traverse((object) => {
+            if (object.isMesh && object.name) names.add(object.name);
+          });
+        }
+
+        return [...names].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+      }
+
+      function rebuildPositionOptions(model) {
+        positionSearch.replaceChildren();
+        const emptyOption = document.createElement("option");
+        emptyOption.value = "";
+        emptyOption.textContent = "Selecione uma posição";
+        positionSearch.appendChild(emptyOption);
+
+        getObjectNames(model).forEach((name) => {
+          const option = document.createElement("option");
+          option.value = name;
+          option.textContent = name;
+          positionSearch.appendChild(option);
+        });
+      }
+
+      function restoreObjectMaterials(model) {
+        model.traverse((object) => {
+          if (!object.isMesh) return;
+          const original = originalMaterials.get(object);
+          if (original) object.material = Array.isArray(original) ? [...original] : original;
+        });
+      }
+
+      function saveOriginalMaterials(model) {
+        model.traverse((object) => {
+          if (!object.isMesh) return;
+          if (!originalMaterials.has(object)) {
+            originalMaterials.set(
+              object,
+              Array.isArray(object.material) ? [...object.material] : object.material,
+            );
+          }
+        });
+      }
+
+      function objectMatchesPosition(object, query) {
+        const normalizedQuery = normalizeSearchText(query);
+        if (!normalizedQuery) return false;
+
+        if (normalizeSearchText(object.name).includes(normalizedQuery)) return true;
+        if (normalizeAddress(object.name) === normalizeAddress(query)) return true;
+        if (object.userData && typeof object.userData === "object") {
+          return Object.entries(object.userData).some(([key, value]) =>
+            isPositionMetadataKey(key)
+            && (
+              normalizeSearchText(String(value)).includes(normalizedQuery)
+              || normalizeAddress(String(value)) === normalizeAddress(query)
+            ),
+          );
+        }
+        return false;
+      }
+
+      function objectExactlyMatchesPosition(object, query) {
+        const normalizedQuery = normalizeSearchText(query);
+        if (!normalizedQuery) return false;
+        if (normalizeSearchText(object.name) === normalizedQuery) return true;
+        if (normalizeAddress(object.name) === normalizeAddress(query)) return true;
+        if (object.userData && typeof object.userData === "object") {
+          return Object.entries(object.userData).some(([key, value]) =>
+            isPositionMetadataKey(key)
+            && (
+              normalizeSearchText(String(value)) === normalizedQuery
+              || normalizeAddress(String(value)) === normalizeAddress(query)
+            ),
+          );
+        }
+        return false;
+      }
+
+      function zoomToSelectedBounds(bounds) {
+        if (bounds.isEmpty()) return;
+
+        const center = bounds.getCenter(new THREE.Vector3());
+        const size = bounds.getSize(new THREE.Vector3());
+        const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+        const radius = Number.isFinite(sphere.radius) ? sphere.radius : 0;
+
+        if (radius <= 0) return;
+
+        const verticalFov = THREE.MathUtils.degToRad(camera.fov);
+        const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
+        const limitingFov = Math.min(verticalFov, horizontalFov);
+        const distance = (radius / Math.sin(limitingFov / 2)) * 1.12;
+
+        const direction = camera.position.clone().sub(controls.target).normalize();
+        if (direction.lengthSq() === 0) direction.set(0.8, 0.6, 1).normalize();
+
+        const nextNear = Math.max(distance * 0.0001, radius * 0.0001, 0.0001);
+        const nextFar = Math.max(distance * 20, radius * 100, 100);
+
+        camera.near = nextNear;
+        camera.far = nextFar;
+        camera.position.copy(center).add(direction.multiplyScalar(distance));
+        controls.target.copy(center);
+        controls.maxDistance = Math.max(distance * 4, size.length() * 10);
+        camera.updateProjectionMatrix();
+        controls.update();
+      }
+
+      function applyPositionFilter(query) {
+        if (!currentModel) return;
+
+        const normalizedQuery = normalizeSearchText(query);
+        clearPositionFilter.classList.toggle("is-visible", Boolean(normalizedQuery));
+        saveOriginalMaterials(currentModel);
+
+        if (!normalizedQuery) {
+          restoreObjectMaterials(currentModel);
+          return;
+        }
+
+        const selectedObjects = new Set();
+        const selectedBounds = new THREE.Box3();
+        let foundMatch = false;
+
+        currentModel.traverse((object) => {
+          if (!objectExactlyMatchesPosition(object, normalizedQuery)) return;
+          foundMatch = true;
+          object.traverse((descendant) => {
+            if (descendant.isMesh) {
+              selectedObjects.add(descendant);
+              selectedBounds.expandByObject(descendant);
+            }
+          });
+        });
+
+        if (!foundMatch) {
+          currentModel.traverse((object) => {
+            if (!objectMatchesPosition(object, normalizedQuery)) return;
+            foundMatch = true;
+            object.traverse((descendant) => {
+              if (descendant.isMesh) {
+                selectedObjects.add(descendant);
+                selectedBounds.expandByObject(descendant);
+              }
+            });
+          });
+        }
+
+        currentModel.traverse((object) => {
+          if (!object.isMesh) return;
+
+          if (selectedObjects.has(object)) {
+            const originals = originalMaterials.get(object);
+            const sourceMaterials = Array.isArray(originals) ? originals : [originals];
+            const highlightedMaterials = sourceMaterials.map((sourceMaterial) => {
+              const material = sourceMaterial.clone();
+              if ("emissive" in material) {
+                material.emissive.set("#ff6b35");
+                material.emissiveIntensity = 0.42;
+              }
+              material.transparent = true;
+              material.opacity = 1;
+              return material;
+            });
+            object.material = Array.isArray(originals) ? highlightedMaterials : highlightedMaterials[0];
+          } else {
+            const originals = originalMaterials.get(object);
+            const sourceMaterials = Array.isArray(originals) ? originals : [originals];
+            const dimmedMaterials = sourceMaterials.map((sourceMaterial) => {
+              const material = sourceMaterial.clone();
+              material.transparent = true;
+              material.opacity = 0.12;
+              material.depthWrite = false;
+              return material;
+            });
+            object.material = Array.isArray(originals) ? dimmedMaterials : dimmedMaterials[0];
+          }
+        });
+
+        if (!foundMatch) {
+          showMessage(`Nenhuma posição encontrada para "${query}".`);
+          return;
+        }
+
+        zoomToSelectedBounds(selectedBounds);
+      }
+
+      function resize() {
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        camera.aspect = (vrActive ? width / 2 : width) / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+      }
+
+      function showMessage(message) {
+        toast.textContent = message;
+        toast.classList.add("is-visible");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => toast.classList.remove("is-visible"), 4000);
+      }
+
+      function frameModel(model) {
+        const bounds = new THREE.Box3().setFromObject(model);
+        const size = bounds.getSize(new THREE.Vector3());
+        const center = bounds.getCenter(new THREE.Vector3());
+        const maxDimension = Math.max(size.x, size.y, size.z);
+
+        if (!Number.isFinite(maxDimension) || maxDimension === 0) {
+          throw new Error("O modelo não contém geometria visível.");
+        }
+
+        model.position.sub(center);
+        const distance = (maxDimension / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))) * 0.9;
+        camera.position.set(0.8, 0.6, 1).normalize().multiplyScalar(distance);
+        camera.near = Math.max(maxDimension * 0.0001, 0.0001);
+        camera.far = Math.max(maxDimension * 100, 100);
+        camera.updateProjectionMatrix();
+        controls.target.set(0, 0, 0);
+        controls.minDistance = maxDimension * 0.001;
+        controls.maxDistance = maxDimension * 20;
+        controls.update();
+      }
+
+      function loadModel(source, name) {
+        loader.load(
+          source,
+          (gltf) => {
+            if (currentModel) scene.remove(currentModel);
+            currentModel = gltf.scene;
+            try {
+              frameModel(currentModel);
+              positionSearch.value = "";
+              rebuildPositionOptions(currentModel);
+              clearPositionFilter.classList.remove("is-visible");
+              scene.add(currentModel);
+              loadingScreen.classList.add("is-hidden");
+              modelName.textContent = name;
+              toast.classList.remove("is-visible");
+            } catch (error) {
+              currentModel = null;
+              loadingScreen.classList.add("is-hidden");
+              modelName.textContent = `Falha ao carregar ${name}`;
+              showMessage(error.message);
+            }
+          },
+          undefined,
+          (error) => {
+            console.error("Não foi possível carregar o modelo GLB:", error);
+            loadingScreen.classList.add("is-hidden");
+            modelName.textContent = `Falha ao carregar ${name}`;
+            showMessage("Não foi possível carregar o GLB. Verifique a conexão e as permissões de acesso ao arquivo no Google Drive.");
+          },
+        );
+      }
+
+      function updateDeviceOrientation(event) {
+        if (!vrActive || event.alpha === null || event.beta === null || event.gamma === null) return;
+
+        const screenAngle = window.screen.orientation?.angle ?? window.orientation ?? 0;
+        deviceOrientationEuler.set(
+          THREE.MathUtils.degToRad(event.beta),
+          THREE.MathUtils.degToRad(event.alpha),
+          -THREE.MathUtils.degToRad(event.gamma),
+          "YXZ",
+        );
+        deviceOrientationQuaternion.setFromEuler(deviceOrientationEuler);
+        screenOrientationQuaternion.setFromAxisAngle(
+          screenOrientationAxis,
+          -THREE.MathUtils.degToRad(screenAngle),
+        );
+        camera.quaternion
+          .copy(deviceOrientationQuaternion)
+          .multiply(cameraOrientationQuaternion)
+          .multiply(screenOrientationQuaternion);
+      }
+
+      window.addEventListener("deviceorientation", updateDeviceOrientation);
+
+      vrButton.addEventListener("click", async () => {
+        if (vrActive) {
+          vrActive = false;
+          viewer.classList.remove("is-vr");
+          controls.enabled = true;
+          vrButton.setAttribute("aria-pressed", "false");
+          vrButton.setAttribute("aria-label", "Ativar visão VR");
+          vrButton.title = "Visão VR para visor de celular";
+          resize();
+          if (document.fullscreenElement === viewer) {
+            try {
+              await document.exitFullscreen();
+            } catch (error) {
+              console.error("Não foi possível sair da tela cheia:", error);
+              showMessage("Não foi possível sair da tela cheia neste navegador.");
+            }
+          }
+          return;
+        }
+
+        let fullscreenAvailable = typeof viewer.requestFullscreen === "function";
+        let fullscreenRequest;
+        if (fullscreenAvailable) {
+          try {
+            fullscreenRequest = viewer.requestFullscreen();
+          } catch (error) {
+            console.error("Não foi possível ativar a tela cheia:", error);
+            fullscreenAvailable = false;
+          }
+        }
+
+        let orientationAvailable = typeof window.DeviceOrientationEvent !== "undefined";
+        if (orientationAvailable && typeof window.DeviceOrientationEvent.requestPermission === "function") {
+          try {
+            orientationAvailable = (await window.DeviceOrientationEvent.requestPermission()) === "granted";
+          } catch (error) {
+            console.error("Não foi possível acessar a orientação do aparelho:", error);
+            orientationAvailable = false;
+          }
+        }
+
+        vrActive = true;
+        viewer.classList.add("is-vr");
+        controls.enabled = false;
+        vrButton.setAttribute("aria-pressed", "true");
+        vrButton.setAttribute("aria-label", "Desativar visão VR");
+        vrButton.title = "Desativar visão VR";
+        resize();
+
+        if (fullscreenRequest) {
+          try {
+            await fullscreenRequest;
+          } catch (error) {
+            console.error("Não foi possível ativar a tela cheia:", error);
+            fullscreenAvailable = false;
+          }
+        }
+
+        if (!orientationAvailable) {
+          showMessage("Visão VR ativada, mas o giroscópio não está disponível ou foi bloqueado.");
+        } else if (!fullscreenAvailable) {
+          showMessage("Visão VR ativada. Ative a tela cheia para usar melhor o visor.");
+        }
+      });
+
+      document.querySelector("#fullscreen-button").addEventListener("click", async () => {
+        try {
+          if (document.fullscreenElement) {
+            await document.exitFullscreen();
+          } else {
+            await viewer.requestFullscreen();
+          }
+        } catch (error) {
+          console.error("Não foi possível alternar para tela cheia:", error);
+          showMessage("Não foi possível ativar a tela cheia neste navegador.");
+        }
+      });
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      positionSearch.addEventListener("change", () => applyPositionFilter(positionSearch.value));
+
+      clearPositionFilter.addEventListener("click", () => {
+        positionSearch.value = "";
+        applyPositionFilter("");
+        positionSearch.focus();
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        if (!vrActive) controls.update();
+        if (vrActive) {
+          camera.updateMatrixWorld();
+          stereoCamera.update(camera);
+          const width = container.clientWidth;
+          const height = container.clientHeight;
+          const eyeWidth = width / 2;
+          renderer.setScissorTest(true);
+          renderer.setViewport(0, 0, eyeWidth, height);
+          renderer.setScissor(0, 0, eyeWidth, height);
+          renderer.render(scene, stereoCamera.cameraL);
+          renderer.setViewport(eyeWidth, 0, eyeWidth, height);
+          renderer.setScissor(eyeWidth, 0, eyeWidth, height);
+          renderer.render(scene, stereoCamera.cameraR);
+          renderer.setScissorTest(false);
+        } else {
+          renderer.render(scene, camera);
+        }
+      }
+      animate();
+
+      loadModel("./teste.glb", "Teste");
+    </script>
+  </body>
+</html>
