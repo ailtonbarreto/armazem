@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#10151c" />
-    <title>Visualizador 3D | LOGTON</title>
+    <title>Armazém 3D</title>
     <link rel="stylesheet" href="./styles.css" />
     <script type="importmap">
       {
@@ -234,7 +234,6 @@
         if (bounds.isEmpty()) return;
 
         const center = bounds.getCenter(new THREE.Vector3());
-        const size = bounds.getSize(new THREE.Vector3());
         const sphere = bounds.getBoundingSphere(new THREE.Sphere());
         const radius = Number.isFinite(sphere.radius) ? sphere.radius : 0;
 
@@ -249,13 +248,11 @@
         if (direction.lengthSq() === 0) direction.set(0.8, 0.6, 1).normalize();
 
         const nextNear = Math.max(distance * 0.0001, radius * 0.0001, 0.0001);
-        const nextFar = Math.max(distance * 20, radius * 100, 100);
 
         camera.near = nextNear;
-        camera.far = nextFar;
+        camera.far = Math.max(camera.far, distance * 20, radius * 100, 100);
         camera.position.copy(center).add(direction.multiplyScalar(distance));
         controls.target.copy(center);
-        controls.maxDistance = Math.max(distance * 4, size.length() * 10);
         camera.updateProjectionMatrix();
         controls.update();
       }
@@ -309,7 +306,7 @@
             const highlightedMaterials = sourceMaterials.map((sourceMaterial) => {
               const material = sourceMaterial.clone();
               if ("emissive" in material) {
-                material.emissive.set("#ff6b35");
+                material.emissive.set("#2196f3");
                 material.emissiveIntensity = 0.42;
               }
               material.transparent = true;
