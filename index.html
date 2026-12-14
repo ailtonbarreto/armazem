@@ -18,12 +18,9 @@
   <body>
     <main class="viewer">
       <div id="canvas-container" class="canvas-container" aria-label="Visualização 3D do modelo"></div>
+      <div id="component-tooltip" class="component-tooltip" role="tooltip" hidden></div>
       <button id="fullscreen-button" class="icon-button fullscreen-button" type="button" aria-label="Entrar em tela cheia" title="Tela cheia">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" /></svg>
-      </button>
-      <button id="vr-button" class="icon-button vr-button" type="button" aria-label="Ativar visão VR" aria-pressed="false" title="Visão VR para visor de celular">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5A2.5 2.5 0 0 1 5.5 7h13A2.5 2.5 0 0 1 21 9.5v5a2.5 2.5 0 0 1-2.5 2.5h-2.2a2 2 0 0 1-1.6-.8l-1.1-1.4a2 2 0 0 0-3.2 0l-1.1 1.4a2 2 0 0 1-1.6.8H5.5A2.5 2.5 0 0 1 3 14.5z" /><path d="M7.5 11h.01M16.5 11h.01" /></svg>
-        <span>VR</span>
       </button>
 
       <section id="loading-screen" class="loading-screen" aria-live="polite">
@@ -65,20 +62,14 @@
       const container = document.querySelector("#canvas-container");
       const loadingScreen = document.querySelector("#loading-screen");
       const modelName = document.querySelector("#model-name");
+      const componentTooltip = document.querySelector("#component-tooltip");
       const toast = document.querySelector("#toast");
       const viewer = document.querySelector(".viewer");
-      const vrButton = document.querySelector("#vr-button");
       const scene = new THREE.Scene();
       scene.background = new THREE.Color("#555b62");
 
       const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 1000);
       camera.position.set(5, 4, 7);
-      const stereoCamera = new THREE.StereoCamera();
-      const deviceOrientationEuler = new THREE.Euler();
-      const deviceOrientationQuaternion = new THREE.Quaternion();
-      const screenOrientationQuaternion = new THREE.Quaternion();
-      const screenOrientationAxis = new THREE.Vector3(0, 0, 1);
-      const cameraOrientationQuaternion = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -86,6 +77,8 @@
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.15;
       container.appendChild(renderer.domElement);
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
 
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = false;
@@ -105,7 +98,6 @@
       const loader = new GLTFLoader();
       let currentModel = null;
       let toastTimer;
-      let vrActive = false;
       const positionSearch = document.querySelector("#position-search");
       const clearPositionFilter = document.querySelector("#clear-position-filter");
       const originalMaterials = new WeakMap();
@@ -192,6 +184,20 @@
               Array.isArray(object.material) ? [...object.material] : object.material,
             );
           }
+        });
+      }
+
+      function colorNamedMeshes(model, name, color) {
+        model.traverse((object) => {
+          if (!object.isMesh || object.name !== name) return;
+
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          const coloredMaterials = materials.map((sourceMaterial) => {
+            const material = sourceMaterial.clone();
+            if ("color" in material) material.color.set(color);
+            return material;
+          });
+          object.material = Array.isArray(object.material) ? coloredMaterials : coloredMaterials[0];
         });
       }
 
@@ -339,10 +345,52 @@
       function resize() {
         const width = container.clientWidth;
         const height = container.clientHeight;
-        camera.aspect = (vrActive ? width / 2 : width) / height;
+        camera.aspect = width / height;
         camera.updateProjectionMatrix();
         renderer.setSize(width, height);
       }
+
+      function hideComponentTooltip() {
+        componentTooltip.hidden = true;
+      }
+
+      renderer.domElement.addEventListener("pointermove", (event) => {
+        if (!currentModel) {
+          hideComponentTooltip();
+          return;
+        }
+
+        const bounds = viewer.getBoundingClientRect();
+        pointer.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+        pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const intersection = raycaster.intersectObject(currentModel, true)[0];
+        let component = intersection?.object;
+        while (component && component !== currentModel && !component.name.trim()) {
+          component = component.parent;
+        }
+
+        if (!component || component === currentModel || !component.name.trim()) {
+          hideComponentTooltip();
+          return;
+        }
+
+        componentTooltip.textContent = component.name.trim();
+        componentTooltip.hidden = false;
+        const left = Math.min(
+          event.clientX - bounds.left + 14,
+          bounds.width - componentTooltip.offsetWidth - 8,
+        );
+        const top = Math.min(
+          event.clientY - bounds.top + 14,
+          bounds.height - componentTooltip.offsetHeight - 8,
+        );
+        componentTooltip.style.left = `${Math.max(8, left)}px`;
+        componentTooltip.style.top = `${Math.max(8, top)}px`;
+      });
+
+      renderer.domElement.addEventListener("pointerleave", hideComponentTooltip);
 
       function showMessage(message) {
         toast.textContent = message;
@@ -380,6 +428,7 @@
             if (currentModel) scene.remove(currentModel);
             currentModel = gltf.scene;
             try {
+              colorNamedMeshes(currentModel, "mesh_2659", "#3a3a3a");
               frameModel(currentModel);
               positionSearch.value = "";
               rebuildPositionOptions(currentModel);
@@ -404,94 +453,6 @@
           },
         );
       }
-
-      function updateDeviceOrientation(event) {
-        if (!vrActive || event.alpha === null || event.beta === null || event.gamma === null) return;
-
-        const screenAngle = window.screen.orientation?.angle ?? window.orientation ?? 0;
-        deviceOrientationEuler.set(
-          THREE.MathUtils.degToRad(event.beta),
-          THREE.MathUtils.degToRad(event.alpha),
-          -THREE.MathUtils.degToRad(event.gamma),
-          "YXZ",
-        );
-        deviceOrientationQuaternion.setFromEuler(deviceOrientationEuler);
-        screenOrientationQuaternion.setFromAxisAngle(
-          screenOrientationAxis,
-          -THREE.MathUtils.degToRad(screenAngle),
-        );
-        camera.quaternion
-          .copy(deviceOrientationQuaternion)
-          .multiply(cameraOrientationQuaternion)
-          .multiply(screenOrientationQuaternion);
-      }
-
-      window.addEventListener("deviceorientation", updateDeviceOrientation);
-
-      vrButton.addEventListener("click", async () => {
-        if (vrActive) {
-          vrActive = false;
-          viewer.classList.remove("is-vr");
-          controls.enabled = true;
-          vrButton.setAttribute("aria-pressed", "false");
-          vrButton.setAttribute("aria-label", "Ativar visão VR");
-          vrButton.title = "Visão VR para visor de celular";
-          resize();
-          if (document.fullscreenElement === viewer) {
-            try {
-              await document.exitFullscreen();
-            } catch (error) {
-              console.error("Não foi possível sair da tela cheia:", error);
-              showMessage("Não foi possível sair da tela cheia neste navegador.");
-            }
-          }
-          return;
-        }
-
-        let fullscreenAvailable = typeof viewer.requestFullscreen === "function";
-        let fullscreenRequest;
-        if (fullscreenAvailable) {
-          try {
-            fullscreenRequest = viewer.requestFullscreen();
-          } catch (error) {
-            console.error("Não foi possível ativar a tela cheia:", error);
-            fullscreenAvailable = false;
-          }
-        }
-
-        let orientationAvailable = typeof window.DeviceOrientationEvent !== "undefined";
-        if (orientationAvailable && typeof window.DeviceOrientationEvent.requestPermission === "function") {
-          try {
-            orientationAvailable = (await window.DeviceOrientationEvent.requestPermission()) === "granted";
-          } catch (error) {
-            console.error("Não foi possível acessar a orientação do aparelho:", error);
-            orientationAvailable = false;
-          }
-        }
-
-        vrActive = true;
-        viewer.classList.add("is-vr");
-        controls.enabled = false;
-        vrButton.setAttribute("aria-pressed", "true");
-        vrButton.setAttribute("aria-label", "Desativar visão VR");
-        vrButton.title = "Desativar visão VR";
-        resize();
-
-        if (fullscreenRequest) {
-          try {
-            await fullscreenRequest;
-          } catch (error) {
-            console.error("Não foi possível ativar a tela cheia:", error);
-            fullscreenAvailable = false;
-          }
-        }
-
-        if (!orientationAvailable) {
-          showMessage("Visão VR ativada, mas o giroscópio não está disponível ou foi bloqueado.");
-        } else if (!fullscreenAvailable) {
-          showMessage("Visão VR ativada. Ative a tela cheia para usar melhor o visor.");
-        }
-      });
 
       document.querySelector("#fullscreen-button").addEventListener("click", async () => {
         try {
@@ -519,24 +480,8 @@
 
       function animate() {
         requestAnimationFrame(animate);
-        if (!vrActive) controls.update();
-        if (vrActive) {
-          camera.updateMatrixWorld();
-          stereoCamera.update(camera);
-          const width = container.clientWidth;
-          const height = container.clientHeight;
-          const eyeWidth = width / 2;
-          renderer.setScissorTest(true);
-          renderer.setViewport(0, 0, eyeWidth, height);
-          renderer.setScissor(0, 0, eyeWidth, height);
-          renderer.render(scene, stereoCamera.cameraL);
-          renderer.setViewport(eyeWidth, 0, eyeWidth, height);
-          renderer.setScissor(eyeWidth, 0, eyeWidth, height);
-          renderer.render(scene, stereoCamera.cameraR);
-          renderer.setScissorTest(false);
-        } else {
-          renderer.render(scene, camera);
-        }
+        controls.update();
+        renderer.render(scene, camera);
       }
       animate();
 

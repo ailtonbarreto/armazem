@@ -49,10 +49,6 @@ button {
   z-index: 0;
 }
 
-.viewer.is-vr .position-filter {
-  display: none;
-}
-
 .button,
 .icon-button {
   display: inline-flex;
@@ -106,23 +102,6 @@ button {
 
 .fullscreen-button {
   backdrop-filter: blur(12px);
-}
-
-.vr-button {
-  right: 68px;
-  width: auto;
-  padding: 0 10px;
-  backdrop-filter: blur(12px);
-}
-
-.vr-button span {
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.vr-button[aria-pressed="true"] {
-  border-color: rgba(136, 190, 255, 0.55);
-  background: rgba(62, 115, 177, 0.48);
 }
 
 .loading-screen {
@@ -319,6 +298,26 @@ kbd {
   transition: opacity 180ms ease, transform 180ms ease;
 }
 
+.component-tooltip {
+  position: absolute;
+  z-index: 4;
+  max-width: min(280px, calc(100% - 16px));
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  background: rgba(29, 37, 48, 0.94);
+  box-shadow: 0 6px 18px rgba(12, 17, 24, 0.2);
+  color: #f5f7fa;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.component-tooltip[hidden] {
+  display: none;
+}
+
 .toast.is-visible {
   opacity: 1;
   transform: translate(-50%, 0);
@@ -334,11 +333,6 @@ kbd {
   .fullscreen-button {
     top: 12px;
     right: 12px;
-  }
-
-  .vr-button {
-    top: 12px;
-    right: 60px;
   }
 
   .controls-hint {
