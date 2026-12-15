@@ -33,15 +33,34 @@
         <span id="model-name">Carregando armazem...</span>
       </div>
 
-      <section class="position-filter" aria-label="Filtro por posição">
-        <label for="position-search">Posição</label>
-        <div class="position-filter-controls">
-          <select id="position-search">
-            <option value="">Selecione uma posição</option>
-          </select>
+      <section class="position-filter" aria-label="Filtro por localização">
+        <div class="position-filter-heading">
+          <span>Filtrar por localização</span>
           <button id="clear-position-filter" class="position-filter-clear" type="button" aria-label="Limpar filtro" title="Limpar filtro">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
           </button>
+        </div>
+        <div class="position-filter-fields">
+          <div class="position-filter-field">
+            <label for="sector-filter">Setor</label>
+            <select id="sector-filter"><option value="">Todos os setores</option></select>
+          </div>
+          <div class="position-filter-field">
+            <label for="street-filter">Rua</label>
+            <select id="street-filter"><option value="">Todas as ruas</option></select>
+          </div>
+          <div class="position-filter-field">
+            <label for="module-filter">Módulo</label>
+            <select id="module-filter"><option value="">Todos os módulos</option></select>
+          </div>
+          <div class="position-filter-field">
+            <label for="shelf-filter">Prateleira</label>
+            <select id="shelf-filter"><option value="">Todas as prateleiras</option></select>
+          </div>
+          <div class="position-filter-field">
+            <label for="position-filter">Posição</label>
+            <select id="position-filter"><option value="">Todas as posições</option></select>
+          </div>
         </div>
       </section>
 
@@ -98,73 +117,133 @@
       const loader = new GLTFLoader();
       let currentModel = null;
       let toastTimer;
-      const positionSearch = document.querySelector("#position-search");
+      const locationFilters = [
+        { select: document.querySelector("#sector-filter"), placeholder: "Todos os setores" },
+        { select: document.querySelector("#street-filter"), placeholder: "Todas as ruas" },
+        { select: document.querySelector("#module-filter"), placeholder: "Todos os módulos" },
+        { select: document.querySelector("#shelf-filter"), placeholder: "Todas as prateleiras" },
+        { select: document.querySelector("#position-filter"), placeholder: "Todas as posições" },
+      ];
       const clearPositionFilter = document.querySelector("#clear-position-filter");
       const originalMaterials = new WeakMap();
+      let positionMappings = new Map();
+      const positionsCsvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRnfNFfy3W73_dSCX3tV2nc9HCBwcov53G3HunFgXVoTJ2mk7EiLYDUA6pnq1m5VUUZx_Z-EB4xcqc0/pub?gid=0&single=true&output=csv";
 
-      function normalizeSearchText(value) {
-        return String(value ?? "")
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .toLowerCase()
-          .trim();
-      }
+      function rebuildLocationFilterOptions() {
+        locationFilters.forEach(({ select, placeholder }, index) => {
+          const previousSelections = locationFilters
+            .slice(0, index)
+            .map(({ select: previousSelect }) => previousSelect.value);
+          const values = new Set(
+            [...positionMappings.values()]
+              .filter((mapping) =>
+                previousSelections.every((part, partIndex) =>
+                  !part || mapping.parts[partIndex] === part,
+                ),
+              )
+              .map((mapping) => mapping.parts[index]),
+          );
+          const selectedValue = select.value;
+          select.replaceChildren();
 
-      function normalizeAddress(value) {
-        return normalizeSearchText(value).replace(/[\s._/-]+/g, "");
-      }
+          const emptyOption = document.createElement("option");
+          emptyOption.value = "";
+          emptyOption.textContent = placeholder;
+          select.appendChild(emptyOption);
 
-      function isPositionName(value) {
-        const text = String(value ?? "").trim();
-        return /posição|posicao|position|slot|baia|local|endereco|endereço|address/i.test(text)
-          || /^[a-z]+\d+(?:-\d+){2,}$/i.test(text);
-      }
-
-      function isPositionMetadataKey(key) {
-        return /posição|posicao|position|slot|baia|local|endereco|endereço|address/i.test(String(key));
-      }
-
-      function getObjectNames(model) {
-        const names = new Set();
-        let namedPositionCount = 0;
-
-        model.traverse((object) => {
-          if (object.name && isPositionName(object.name)) {
-            names.add(object.name);
-            namedPositionCount += 1;
-          }
-          if (object.userData && typeof object.userData === "object") {
-            Object.entries(object.userData).forEach(([key, value]) => {
-              if (isPositionMetadataKey(key) && String(value).trim()) {
-                names.add(String(value).trim());
-                namedPositionCount += 1;
-              }
-            });
-          }
-        });
-
-        if (namedPositionCount === 0) {
-          model.traverse((object) => {
-            if (object.isMesh && object.name) names.add(object.name);
+          [...values].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true })).forEach((value) => {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = value;
+            select.appendChild(option);
           });
+          select.value = values.has(selectedValue) ? selectedValue : "";
+        });
+      }
+
+      function parseCsvRows(csv) {
+        const rows = [];
+        let row = [];
+        let field = "";
+        let inQuotes = false;
+
+        for (let index = 0; index < csv.length; index += 1) {
+          const character = csv[index];
+          if (inQuotes) {
+            if (character === '"' && csv[index + 1] === '"') {
+              field += '"';
+              index += 1;
+            } else if (character === '"') {
+              inQuotes = false;
+            } else {
+              field += character;
+            }
+          } else if (character === '"' && field.length === 0) {
+            inQuotes = true;
+          } else if (character === ",") {
+            row.push(field);
+            field = "";
+          } else if (character === "\n") {
+            row.push(field.replace(/\r$/, ""));
+            if (row.some((value) => value.trim())) rows.push(row);
+            row = [];
+            field = "";
+          } else {
+            field += character;
+          }
         }
 
-        return [...names].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+        row.push(field.replace(/\r$/, ""));
+        if (row.some((value) => value.trim())) rows.push(row);
+        if (inQuotes) throw new Error("A planilha contém um campo CSV sem fechamento de aspas.");
+        return rows;
       }
 
-      function rebuildPositionOptions(model) {
-        positionSearch.replaceChildren();
-        const emptyOption = document.createElement("option");
-        emptyOption.value = "";
-        emptyOption.textContent = "Selecione uma posição";
-        positionSearch.appendChild(emptyOption);
+      async function loadPositionMappings() {
+        const response = await fetch(positionsCsvUrl, { cache: "no-cache" });
+        if (!response.ok) {
+          throw new Error(`A planilha respondeu com HTTP ${response.status}.`);
+        }
 
-        getObjectNames(model).forEach((name) => {
-          const option = document.createElement("option");
-          option.value = name;
-          option.textContent = name;
-          positionSearch.appendChild(option);
+        const rows = parseCsvRows(await response.text());
+        const headers = rows.shift()?.map((header) => header.replace(/^\uFEFF/, "").trim().toUpperCase());
+        const columns = {
+          MAPA: headers?.indexOf("MAPA") ?? -1,
+          LOCALIZACAO: headers?.indexOf("LOCALIZACAO") ?? -1,
+          OCUPACAO: headers?.indexOf("OCUPACAO") ?? -1,
+        };
+        if (Object.values(columns).some((index) => index < 0)) {
+          throw new Error("A planilha precisa conter as colunas MAPA, LOCALIZACAO e OCUPACAO.");
+        }
+
+        const mappings = new Map();
+        rows.forEach((row, index) => {
+          const meshName = row[columns.MAPA]?.trim();
+          const rawLocation = row[columns.LOCALIZACAO]?.trim();
+          const locationParts = rawLocation?.split("-").map((part) => part.trim()) ?? [];
+          const occupancy = row[columns.OCUPACAO]?.trim().toUpperCase();
+          if (
+            !meshName
+            || locationParts.length !== 5
+            || locationParts.some((part) => !part)
+            || !["S", "N"].includes(occupancy)
+          ) {
+            throw new Error(`Dados inválidos na linha ${index + 2} da planilha.`);
+          }
+          if (mappings.has(meshName)) {
+            throw new Error(`O mesh "${meshName}" aparece mais de uma vez na planilha.`);
+          }
+          mappings.set(meshName, {
+            location: locationParts.join("-"),
+            parts: locationParts,
+            occupied: occupancy === "S",
+          });
         });
+        if (mappings.size === 0) {
+          throw new Error("A planilha não contém posições mapeadas.");
+        }
+
+        return mappings;
       }
 
       function restoreObjectMaterials(model) {
@@ -187,53 +266,30 @@
         });
       }
 
+      function colorMesh(object, color) {
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        const coloredMaterials = materials.map((sourceMaterial) => {
+          const material = sourceMaterial.clone();
+          if ("color" in material) material.color.set(color);
+          return material;
+        });
+        object.material = Array.isArray(object.material) ? coloredMaterials : coloredMaterials[0];
+      }
+
       function colorNamedMeshes(model, name, color) {
         model.traverse((object) => {
-          if (!object.isMesh || object.name !== name) return;
-
-          const materials = Array.isArray(object.material) ? object.material : [object.material];
-          const coloredMaterials = materials.map((sourceMaterial) => {
-            const material = sourceMaterial.clone();
-            if ("color" in material) material.color.set(color);
-            return material;
-          });
-          object.material = Array.isArray(object.material) ? coloredMaterials : coloredMaterials[0];
+          if (object.isMesh && object.name === name) colorMesh(object, color);
         });
       }
 
-      function objectMatchesPosition(object, query) {
-        const normalizedQuery = normalizeSearchText(query);
-        if (!normalizedQuery) return false;
+      function applyOccupancy(model) {
+        model.traverse((object) => {
+          const mapping = positionMappings.get(object.name);
+          if (!object.isMesh || !mapping) return;
 
-        if (normalizeSearchText(object.name).includes(normalizedQuery)) return true;
-        if (normalizeAddress(object.name) === normalizeAddress(query)) return true;
-        if (object.userData && typeof object.userData === "object") {
-          return Object.entries(object.userData).some(([key, value]) =>
-            isPositionMetadataKey(key)
-            && (
-              normalizeSearchText(String(value)).includes(normalizedQuery)
-              || normalizeAddress(String(value)) === normalizeAddress(query)
-            ),
-          );
-        }
-        return false;
-      }
-
-      function objectExactlyMatchesPosition(object, query) {
-        const normalizedQuery = normalizeSearchText(query);
-        if (!normalizedQuery) return false;
-        if (normalizeSearchText(object.name) === normalizedQuery) return true;
-        if (normalizeAddress(object.name) === normalizeAddress(query)) return true;
-        if (object.userData && typeof object.userData === "object") {
-          return Object.entries(object.userData).some(([key, value]) =>
-            isPositionMetadataKey(key)
-            && (
-              normalizeSearchText(String(value)) === normalizedQuery
-              || normalizeAddress(String(value)) === normalizeAddress(query)
-            ),
-          );
-        }
-        return false;
+          object.visible = true;
+          if (!mapping.occupied) colorMesh(object, "#e0e1dd");
+        });
       }
 
       function zoomToSelectedBounds(bounds) {
@@ -263,14 +319,15 @@
         controls.update();
       }
 
-      function applyPositionFilter(query) {
+      function applyPositionFilter() {
         if (!currentModel) return;
 
-        const normalizedQuery = normalizeSearchText(query);
-        clearPositionFilter.classList.toggle("is-visible", Boolean(normalizedQuery));
+        const selectedParts = locationFilters.map(({ select }) => select.value);
+        const hasSelection = selectedParts.some(Boolean);
+        clearPositionFilter.classList.toggle("is-visible", hasSelection);
         saveOriginalMaterials(currentModel);
 
-        if (!normalizedQuery) {
+        if (!hasSelection) {
           restoreObjectMaterials(currentModel);
           return;
         }
@@ -280,7 +337,12 @@
         let foundMatch = false;
 
         currentModel.traverse((object) => {
-          if (!objectExactlyMatchesPosition(object, normalizedQuery)) return;
+          const mapping = positionMappings.get(object.name);
+          if (
+            !mapping
+            || !selectedParts.every((part, index) => !part || mapping.parts[index] === part)
+          ) return;
+
           foundMatch = true;
           object.traverse((descendant) => {
             if (descendant.isMesh) {
@@ -289,19 +351,6 @@
             }
           });
         });
-
-        if (!foundMatch) {
-          currentModel.traverse((object) => {
-            if (!objectMatchesPosition(object, normalizedQuery)) return;
-            foundMatch = true;
-            object.traverse((descendant) => {
-              if (descendant.isMesh) {
-                selectedObjects.add(descendant);
-                selectedBounds.expandByObject(descendant);
-              }
-            });
-          });
-        }
 
         currentModel.traverse((object) => {
           if (!object.isMesh) return;
@@ -312,7 +361,7 @@
             const highlightedMaterials = sourceMaterials.map((sourceMaterial) => {
               const material = sourceMaterial.clone();
               if ("emissive" in material) {
-                material.emissive.set("#2196f3");
+                material.emissive.set("#ffc71f");
                 material.emissiveIntensity = 0.42;
               }
               material.transparent = true;
@@ -335,7 +384,7 @@
         });
 
         if (!foundMatch) {
-          showMessage(`Nenhuma posição encontrada para "${query}".`);
+          showMessage("Nenhuma posição encontrada para os filtros selecionados.");
           return;
         }
 
@@ -365,18 +414,41 @@
         pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
         raycaster.setFromCamera(pointer, camera);
 
-        const intersection = raycaster.intersectObject(currentModel, true)[0];
-        let component = intersection?.object;
-        while (component && component !== currentModel && !component.name.trim()) {
-          component = component.parent;
+        const intersections = raycaster.intersectObject(currentModel, true);
+        let tooltipText;
+        for (const intersection of intersections) {
+          let candidate = intersection.object;
+          while (candidate && candidate !== currentModel && !candidate.name.trim()) {
+            candidate = candidate.parent;
+          }
+
+          let visible = true;
+          for (let ancestor = intersection.object; ancestor && ancestor !== currentModel; ancestor = ancestor.parent) {
+            if (!ancestor.visible) {
+              visible = false;
+              break;
+            }
+          }
+          if (!visible || !candidate || candidate === currentModel || !candidate.name.trim()) continue;
+
+          let mappedObject = intersection.object;
+          while (
+            mappedObject
+            && mappedObject !== currentModel
+            && !positionMappings.has(mappedObject.name)
+          ) {
+            mappedObject = mappedObject.parent;
+          }
+          tooltipText = positionMappings.get(mappedObject?.name)?.location ?? candidate.name.trim();
+          break;
         }
 
-        if (!component || component === currentModel || !component.name.trim()) {
+        if (!tooltipText) {
           hideComponentTooltip();
           return;
         }
 
-        componentTooltip.textContent = component.name.trim();
+        componentTooltip.textContent = tooltipText;
         componentTooltip.hidden = false;
         const left = Math.min(
           event.clientX - bounds.left + 14,
@@ -421,7 +493,17 @@
         controls.update();
       }
 
-      function loadModel(source, name) {
+      async function loadModel(source, name) {
+        try {
+          positionMappings = await loadPositionMappings();
+        } catch (error) {
+          console.error("Não foi possível carregar os dados da planilha:", error);
+          loadingScreen.classList.add("is-hidden");
+          modelName.textContent = "Falha ao carregar os dados do mapa";
+          showMessage(`Não foi possível carregar a planilha: ${error.message}`);
+          return;
+        }
+
         loader.load(
           source,
           (gltf) => {
@@ -429,9 +511,12 @@
             currentModel = gltf.scene;
             try {
               colorNamedMeshes(currentModel, "mesh_2659", "#3a3a3a");
+              applyOccupancy(currentModel);
               frameModel(currentModel);
-              positionSearch.value = "";
-              rebuildPositionOptions(currentModel);
+              locationFilters.forEach(({ select }) => {
+                select.value = "";
+              });
+              rebuildLocationFilterOptions();
               clearPositionFilter.classList.remove("is-visible");
               scene.add(currentModel);
               loadingScreen.classList.add("is-hidden");
@@ -470,12 +555,23 @@
       window.addEventListener("resize", resize);
       resize();
 
-      positionSearch.addEventListener("change", () => applyPositionFilter(positionSearch.value));
+      locationFilters.forEach(({ select }, index) => {
+        select.addEventListener("change", () => {
+          locationFilters.slice(index + 1).forEach(({ select: nextSelect }) => {
+            nextSelect.value = "";
+          });
+          rebuildLocationFilterOptions();
+          applyPositionFilter();
+        });
+      });
 
       clearPositionFilter.addEventListener("click", () => {
-        positionSearch.value = "";
-        applyPositionFilter("");
-        positionSearch.focus();
+        locationFilters.forEach(({ select }) => {
+          select.value = "";
+        });
+        rebuildLocationFilterOptions();
+        applyPositionFilter();
+        locationFilters[0].select.focus();
       });
 
       function animate() {

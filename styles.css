@@ -171,9 +171,16 @@ button {
   box-shadow: 0 12px 32px rgba(12, 17, 24, 0.12);
 }
 
-.position-filter label {
+.position-filter-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.position-filter-heading span,
+.position-filter-field label {
   display: block;
-  margin: 0 0 6px 2px;
   color: #bec7d2;
   font-size: 11px;
   font-weight: 700;
@@ -181,10 +188,18 @@ button {
   text-transform: uppercase;
 }
 
-.position-filter-controls {
+.position-filter-heading span {
+  margin-left: 2px;
+}
+
+.position-filter-fields {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.position-filter-field label {
+  margin: 0 0 4px 2px;
 }
 
 .position-filter select {
@@ -327,7 +342,7 @@ kbd {
   .position-filter {
     top: 12px;
     left: 12px;
-    width: 220px;
+    width: min(260px, calc(100% - 24px));
   }
 
   .fullscreen-button {
