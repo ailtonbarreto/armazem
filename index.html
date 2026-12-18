@@ -44,7 +44,7 @@
       </section>
 
       <section class="workspace" aria-label="Armazém e filtros">
-        <section class="analytics-panel" aria-label="Gráficos do estoque">
+        <section class="analytics-panel" aria-label="Resumo do estoque">
           <div class="analytics-heading">
             <div>
               <span class="analytics-eyebrow">Visão geral</span>
@@ -61,13 +61,23 @@
               </button>
             </div>
           </div>
-          <article class="chart-card">
+          <article class="table-card">
             <h3>Localizações por empresa</h3>
-            <div id="locations-by-company-chart" class="chart-bars" role="img" aria-label="Gráfico de barras: quantidade de localizações por empresa"></div>
+            <div class="table-scroll" tabindex="0" aria-label="Tabela rolável de localizações por empresa">
+              <table id="locations-by-company-table" class="company-summary-table">
+                <thead><tr><th scope="col">Empresa</th><th scope="col">Localizações</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
           </article>
-          <article class="chart-card">
+          <article class="table-card">
             <h3>SKUs por empresa</h3>
-            <div id="skus-by-company-chart" class="chart-bars" role="img" aria-label="Gráfico de barras: quantidade de SKUs por empresa"></div>
+            <div class="table-scroll" tabindex="0" aria-label="Tabela rolável de SKUs por empresa">
+              <table id="skus-by-company-table" class="company-summary-table">
+                <thead><tr><th scope="col">Empresa</th><th scope="col">SKUs</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
           </article>
         </section>
 
@@ -129,13 +139,11 @@
       </dialog>
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"></script>
     <script type="module">
       import * as THREE from "three";
       import { OrbitControls } from "three/addons/controls/OrbitControls.js";
       import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-      const echarts = window.echarts;
       const container = document.querySelector("#canvas-container");
       const loadingScreen = document.querySelector("#loading-screen");
       const componentTooltip = document.querySelector("#component-tooltip");
@@ -143,9 +151,8 @@
       const viewer = document.querySelector(".scene-view");
       const filterDialog = document.querySelector("#filter-dialog");
       const filtersButton = document.querySelector("#filters-button");
-      const locationsByCompanyChart = echarts.init(document.querySelector("#locations-by-company-chart"));
-      const skusByCompanyChart = echarts.init(document.querySelector("#skus-by-company-chart"));
-      const dashboardCharts = [locationsByCompanyChart, skusByCompanyChart];
+      const locationsByCompanyTable = document.querySelector("#locations-by-company-table tbody");
+      const skusByCompanyTable = document.querySelector("#skus-by-company-table tbody");
       const kpiCompanyCount = document.querySelector("#kpi-companies");
       const kpiLocationCount = document.querySelector("#kpi-locations");
       const kpiSkuCount = document.querySelector("#kpi-skus");
@@ -370,95 +377,37 @@
         return companyColors.get(company) ?? multiCompanyColor;
       }
 
-      function renderCompanyChart(chart, companyStats, metric) {
+      function renderCompanyTable(tableBody, companyStats, metric) {
         const values = [...companyStats].map(([company, stats]) => ({
           company,
           value: stats[metric].size,
         })).sort((a, b) => b.value - a.value || a.company.localeCompare(b.company, "pt-BR"));
-        const maximum = Math.max(...values.map(({ value }) => value), 1);
-        const axisMaximum = maximum * 1.15;
         const numberFormat = new Intl.NumberFormat("pt-BR");
-        const axisLabel = metric === "locations" ? "Localizações" : "SKUs";
-        const chartData = (minimumValue = 0) => values.map(({ company, value }) => ({
-          name: company,
-          value: value > 0 ? Math.max(value, minimumValue) : 0,
-          actualValue: value,
-          itemStyle: {
-            color: getCompanyColor(company),
-            borderRadius: 0,
-          },
+        tableBody.replaceChildren(...values.map(({ company, value }) => {
+          const row = document.createElement("tr");
+          const companyCell = document.createElement("td");
+          const companyName = document.createElement("span");
+          companyName.className = "company-name";
+          companyName.textContent = company;
+          companyName.title = company;
+          const colorSwatch = document.createElement("span");
+          colorSwatch.className = "company-color-swatch";
+          colorSwatch.style.backgroundColor = getCompanyColor(company);
+          colorSwatch.setAttribute("aria-hidden", "true");
+          const companyContent = document.createElement("span");
+          companyContent.className = "company-cell-content";
+          companyContent.append(colorSwatch, companyName);
+          companyCell.appendChild(companyContent);
+
+          const valueCell = document.createElement("td");
+          valueCell.className = "company-count";
+          valueCell.textContent = numberFormat.format(value);
+          row.append(companyCell, valueCell);
+          return row;
         }));
-
-        chart.setOption({
-          animation: false,
-          grid: {
-            left: 4,
-            right: 34,
-            top: 4,
-            bottom: 4,
-            containLabel: true,
-          },
-          xAxis: {
-            type: "value",
-            min: 0,
-            max: axisMaximum,
-            axisLabel: { show: false },
-            axisLine: { show: false },
-            axisTick: { show: false },
-            splitLine: { show: false },
-          },
-          yAxis: {
-            type: "category",
-            inverse: true,
-            data: values.map(({ company }) => company),
-            axisLabel: {
-              color: "#f4f7f8",
-              fontSize: 10,
-              width: 130,
-              overflow: "truncate",
-            },
-            axisLine: { show: false },
-            axisTick: { show: false },
-          },
-          series: [{
-            type: "bar",
-            barMaxWidth: 22,
-            barCategoryGap: "35%",
-            data: chartData(),
-            label: {
-              show: true,
-              position: "right",
-              color: "#bdc9ce",
-              fontSize: 9,
-              formatter: ({ data }) => numberFormat.format(data.actualValue),
-            },
-            emphasis: { disabled: true },
-          }],
-          tooltip: {
-            trigger: "item",
-            formatter: ({ data }) => {
-              const content = document.createElement("div");
-              const company = document.createElement("div");
-              company.textContent = data.name;
-              const value = document.createElement("div");
-              value.textContent = `${numberFormat.format(data.actualValue)} ${axisLabel.toLowerCase()}`;
-              content.append(company, value);
-              return content;
-            },
-          },
-        }, true);
-
-        const zeroPixel = chart.convertToPixel({ xAxisIndex: 0 }, 0);
-        const maximumPixel = chart.convertToPixel({ xAxisIndex: 0 }, axisMaximum);
-        const plotWidth = Math.abs(maximumPixel - zeroPixel);
-        if (plotWidth > 0) {
-          chart.setOption({
-            series: [{ data: chartData((axisMaximum * 8) / plotWidth) }],
-          });
-        }
       }
 
-      function renderDashboardCharts(mappings) {
+      function renderDashboardTables(mappings) {
         const companyStats = new Map();
         mappings.forEach(({ company, location, code }) => {
           if (!companyStats.has(company)) {
@@ -472,8 +421,8 @@
           if (code) stats.skus.add(code);
         });
 
-        renderCompanyChart(locationsByCompanyChart, companyStats, "locations");
-        renderCompanyChart(skusByCompanyChart, companyStats, "skus");
+        renderCompanyTable(locationsByCompanyTable, companyStats, "locations");
+        renderCompanyTable(skusByCompanyTable, companyStats, "skus");
       }
 
       function updateDashboardForFilters() {
@@ -723,7 +672,6 @@
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
         renderer.setSize(width, height);
-        dashboardCharts.forEach((chart) => chart.resize());
       }
 
       function hideComponentTooltip() {
@@ -767,11 +715,16 @@
             mappedObject = mappedObject.parent;
           }
           const mapping = positionMappings.get(mappedObject?.name);
-          tooltipText = mapping
-            ? `${mapping.location}\n${mapping.items
-              .map((item) => `${item.code || item.description || "Item"} - ${item.quantity || "—"}`)
-              .join(" · ")}\n${[...new Set(mapping.items.map((item) => item.company))].join(", ")}`
-            : candidate.name.trim();
+          if (mapping) {
+            const itemDetails = mapping.items.map((item) => [
+              `Empresa: ${item.company || "—"}`,
+              `Descrição: ${item.description || item.code || "—"}`,
+              `Quantidade: ${item.quantity || "—"}`,
+            ].join("\n"));
+            tooltipText = `Localização: ${mapping.location}\n${itemDetails.join("\n\n")}`;
+          } else {
+            tooltipText = candidate.name.trim();
+          }
           break;
         }
 
@@ -850,7 +803,7 @@
               });
               companyFilter.value = "";
               rebuildLocationFilterOptions();
-              renderDashboardCharts(locationFilterMappings);
+              renderDashboardTables(locationFilterMappings);
               updateDashboardForFilters();
               applyOccupancy(currentModel);
               frameModel(currentModel);

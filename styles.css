@@ -261,7 +261,7 @@ button {
   min-height: 0;
   flex-direction: column;
   gap: var(--layout-gap);
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .analytics-heading {
@@ -313,7 +313,7 @@ button {
   height: 16px;
 }
 
-.chart-card {
+.table-card {
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -327,7 +327,7 @@ button {
   box-shadow: 0 12px 32px rgba(12, 17, 24, 0.12);
 }
 
-.chart-card h3 {
+.table-card h3 {
   flex: 0 0 auto;
   margin: 0 0 10px;
   color: var(--text-secondary);
@@ -335,11 +335,88 @@ button {
   font-weight: 700;
 }
 
-.chart-bars {
-  width: 100%;
+.table-scroll {
+  min-width: 0;
   min-height: 0;
-  flex: 1 1 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-color: rgba(245, 130, 32, 0.65) rgba(255, 255, 255, 0.05);
+  scrollbar-width: thin;
+}
+
+.table-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.table-scroll::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: rgba(245, 130, 32, 0.65);
+}
+
+.company-summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11px;
+}
+
+.company-summary-table thead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--surface);
+}
+
+.company-summary-table th {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.company-summary-table th:last-child {
+  width: 100px;
+  text-align: right;
+}
+
+.company-summary-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.company-summary-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.company-cell-content {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.company-color-swatch {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+}
+
+.company-name {
   overflow: hidden;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.company-count {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .position-filter {
@@ -535,7 +612,7 @@ kbd {
 .component-tooltip {
   position: absolute;
   z-index: 4;
-  max-width: min(280px, calc(100% - 16px));
+  max-width: min(420px, calc(100% - 16px));
   padding: 7px 10px;
   border: 1px solid var(--border-color);
   border-radius: 7px;
@@ -586,18 +663,18 @@ kbd {
     top: 112px;
     left: 8px;
     width: min(320px, calc(100% - 16px));
-    max-height: min(440px, calc(100% - 120px));
+    height: min(560px, calc(100% - 120px));
     padding: 10px;
-    overflow-y: auto;
+    overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.13);
     border-radius: 11px;
     background: rgba(7, 25, 34, 0.96);
     backdrop-filter: blur(12px);
   }
 
-  .chart-card {
-    min-height: 230px;
-    flex: 0 0 auto;
+  .table-card {
+    min-height: 0;
+    flex: 1 1 0;
   }
 
   .dashboard-kpis {
