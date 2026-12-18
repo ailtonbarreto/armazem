@@ -3,8 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#10151c" />
+    <meta name="theme-color" content="#071922" />
     <title>Armazém 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,1,0" rel="stylesheet" />
     <link rel="stylesheet" href="./styles.css" />
     <script type="importmap">
       {
@@ -16,76 +19,139 @@
     </script>
   </head>
   <body>
-    <main class="viewer">
-      <div id="canvas-container" class="canvas-container" aria-label="Visualização 3D do modelo"></div>
-      <div id="component-tooltip" class="component-tooltip" role="tooltip" hidden></div>
-      <button id="fullscreen-button" class="icon-button fullscreen-button" type="button" aria-label="Entrar em tela cheia" title="Tela cheia">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" /></svg>
-      </button>
-
-      <section id="loading-screen" class="loading-screen" aria-live="polite">
-        <span class="loading-spinner" role="progressbar" aria-label="Carregando"></span>
-        <span>Carregando Armazem</span>
+    <main class="app-shell">
+      <section class="dashboard-kpis" aria-label="Indicadores do estoque">
+        <article class="kpi-card">
+          <span class="material-symbols-rounded kpi-icon" aria-hidden="true">domain</span>
+          <span class="kpi-label">Empresas</span>
+          <strong id="kpi-companies" class="kpi-value">—</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="material-symbols-rounded kpi-icon" aria-hidden="true">location_on</span>
+          <span class="kpi-label">Localizações</span>
+          <strong id="kpi-locations" class="kpi-value">—</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="material-symbols-rounded kpi-icon" aria-hidden="true">inventory_2</span>
+          <span class="kpi-label">SKUs</span>
+          <strong id="kpi-skus" class="kpi-value">—</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="material-symbols-rounded kpi-icon" aria-hidden="true">donut_large</span>
+          <span class="kpi-label">Ocupação</span>
+          <strong id="kpi-occupancy" class="kpi-value">—</strong>
+        </article>
       </section>
 
-      <div class="model-info">
-        <span class="status-dot"></span>
-        <span id="model-name">Carregando armazem...</span>
-      </div>
+      <section class="workspace" aria-label="Armazém e filtros">
+        <section class="analytics-panel" aria-label="Gráficos do estoque">
+          <div class="analytics-heading">
+            <div>
+              <span class="analytics-eyebrow">Visão geral</span>
+              <h2>Distribuição</h2>
+            </div>
+            <div class="analytics-actions">
+              <button id="clear-position-filter" class="position-filter-clear" type="button" aria-label="Limpar filtros" title="Limpar filtros">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.6 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.4-3" /></svg>
+                <span>Limpar filtros</span>
+              </button>
+              <button id="filters-button" class="button filters-button" type="button" aria-haspopup="dialog" aria-controls="filter-dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4" /></svg>
+                Filtros
+              </button>
+            </div>
+          </div>
+          <article class="chart-card">
+            <h3>Localizações por empresa</h3>
+            <div id="locations-by-company-chart" class="chart-bars" role="img" aria-label="Gráfico de barras: quantidade de localizações por empresa"></div>
+          </article>
+          <article class="chart-card">
+            <h3>SKUs por empresa</h3>
+            <div id="skus-by-company-chart" class="chart-bars" role="img" aria-label="Gráfico de barras: quantidade de SKUs por empresa"></div>
+          </article>
+        </section>
 
-      <section class="position-filter" aria-label="Filtro por localização">
-        <div class="position-filter-heading">
-          <span>Filtrar por localização</span>
-          <button id="clear-position-filter" class="position-filter-clear" type="button" aria-label="Limpar filtro" title="Limpar filtro">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+        <div class="scene-view" aria-label="Visualização 3D do armazém">
+          <div id="canvas-container" class="canvas-container" aria-label="Visualização 3D do modelo"></div>
+          <div id="component-tooltip" class="component-tooltip" role="tooltip" hidden></div>
+          <button id="fullscreen-button" class="icon-button fullscreen-button" type="button" aria-label="Entrar em tela cheia" title="Tela cheia">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" /></svg>
           </button>
-        </div>
-        <div class="position-filter-fields">
-          <div class="position-filter-field">
-            <label for="sector-filter">Setor</label>
-            <select id="sector-filter"><option value="">Todos os setores</option></select>
-          </div>
-          <div class="position-filter-field">
-            <label for="street-filter">Rua</label>
-            <select id="street-filter"><option value="">Todas as ruas</option></select>
-          </div>
-          <div class="position-filter-field">
-            <label for="module-filter">Módulo</label>
-            <select id="module-filter"><option value="">Todos os módulos</option></select>
-          </div>
-          <div class="position-filter-field">
-            <label for="shelf-filter">Prateleira</label>
-            <select id="shelf-filter"><option value="">Todas as prateleiras</option></select>
-          </div>
-          <div class="position-filter-field">
-            <label for="position-filter">Posição</label>
-            <select id="position-filter"><option value="">Todas as posições</option></select>
-          </div>
+
+          <section id="loading-screen" class="loading-screen" aria-live="polite">
+            <span class="loading-spinner" role="progressbar" aria-label="Carregando"></span>
+            <span>Carregando Armazem</span>
+          </section>
+
+          <aside class="controls-hint" aria-label="Controles da visualização">
+            <span><kbd>Arrastar</kbd> Girar</span>
+            <span><kbd>Scroll</kbd> Zoom</span>
+            <span><kbd>Botão direito</kbd> Mover</span>
+          </aside>
+
+          <div id="toast" class="toast" role="status" aria-live="polite"></div>
         </div>
       </section>
 
-      <aside class="controls-hint" aria-label="Controles da visualização">
-        <span><kbd>Arrastar</kbd> Girar</span>
-        <span><kbd>Scroll</kbd> Zoom</span>
-        <span><kbd>Botão direito</kbd> Mover</span>
-      </aside>
-
-      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <dialog id="filter-dialog" class="filter-dialog" aria-labelledby="filter-dialog-title">
+        <section class="position-filter" aria-label="Filtros por localização e empresa">
+          <div class="position-filter-heading">
+            <h2 id="filter-dialog-title">Filtros</h2>
+            <button id="close-filter-dialog" class="position-filter-close" type="button" aria-label="Fechar filtros" title="Fechar filtros">×</button>
+          </div>
+          <div class="position-filter-fields">
+            <div class="position-filter-field">
+              <label for="company-filter">Empresa</label>
+              <select id="company-filter"><option value="">Todas as empresas</option></select>
+            </div>
+            <div class="position-filter-field">
+              <label for="sector-filter">Setor</label>
+              <select id="sector-filter"><option value="">Todos os setores</option></select>
+            </div>
+            <div class="position-filter-field">
+              <label for="street-filter">Rua</label>
+              <select id="street-filter"><option value="">Todas as ruas</option></select>
+            </div>
+            <div class="position-filter-field">
+              <label for="module-filter">Módulo</label>
+              <select id="module-filter"><option value="">Todos os módulos</option></select>
+            </div>
+            <div class="position-filter-field">
+              <label for="shelf-filter">Prateleira</label>
+              <select id="shelf-filter"><option value="">Todas as prateleiras</option></select>
+            </div>
+            <div class="position-filter-field">
+              <label for="position-filter">Posição</label>
+              <select id="position-filter"><option value="">Todas as posições</option></select>
+            </div>
+          </div>
+        </section>
+      </dialog>
     </main>
 
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"></script>
     <script type="module">
       import * as THREE from "three";
       import { OrbitControls } from "three/addons/controls/OrbitControls.js";
       import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
+      const echarts = window.echarts;
       const container = document.querySelector("#canvas-container");
       const loadingScreen = document.querySelector("#loading-screen");
-      const modelName = document.querySelector("#model-name");
       const componentTooltip = document.querySelector("#component-tooltip");
       const toast = document.querySelector("#toast");
-      const viewer = document.querySelector(".viewer");
+      const viewer = document.querySelector(".scene-view");
+      const filterDialog = document.querySelector("#filter-dialog");
+      const filtersButton = document.querySelector("#filters-button");
+      const locationsByCompanyChart = echarts.init(document.querySelector("#locations-by-company-chart"));
+      const skusByCompanyChart = echarts.init(document.querySelector("#skus-by-company-chart"));
+      const dashboardCharts = [locationsByCompanyChart, skusByCompanyChart];
+      const kpiCompanyCount = document.querySelector("#kpi-companies");
+      const kpiLocationCount = document.querySelector("#kpi-locations");
+      const kpiSkuCount = document.querySelector("#kpi-skus");
+      const kpiOccupancy = document.querySelector("#kpi-occupancy");
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color("#555b62");
+      scene.background = new THREE.Color("#0d2b39");
 
       const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 1000);
       camera.position.set(5, 4, 7);
@@ -124,20 +190,62 @@
         { select: document.querySelector("#shelf-filter"), placeholder: "Todas as prateleiras" },
         { select: document.querySelector("#position-filter"), placeholder: "Todas as posições" },
       ];
+      const companyFilter = document.querySelector("#company-filter");
       const clearPositionFilter = document.querySelector("#clear-position-filter");
       const originalMaterials = new WeakMap();
+      const companyColors = new Map();
+      const companyColorPalette = [
+        "#e6194b",
+        "#f58231",
+        "#3cb44b",
+        "#469990",
+        "#42d4f4",
+        "#4363d8",
+        "#000075",
+        "#911eb4",
+        "#f032e6",
+        "#fabed4",
+        "#9a6324",
+      ];
+      const multiCompanyColor = "#f5f7fa";
       let positionMappings = new Map();
+      let locationFilterMappings = [];
       const positionsCsvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRnfNFfy3W73_dSCX3tV2nc9HCBwcov53G3HunFgXVoTJ2mk7EiLYDUA6pnq1m5VUUZx_Z-EB4xcqc0/pub?gid=0&single=true&output=csv";
 
       function rebuildLocationFilterOptions() {
+        const companies = new Set(
+          locationFilterMappings.map((mapping) => mapping.company),
+        );
+        const sortedCompanies = [...companies].sort((a, b) => a.localeCompare(b, "pt-BR"));
+        companyColors.clear();
+        sortedCompanies.forEach((company, index) => {
+          companyColors.set(company, companyColorPalette[index % companyColorPalette.length]);
+        });
+        const previousCompany = companyFilter.value;
+        companyFilter.replaceChildren();
+
+        const allCompaniesOption = document.createElement("option");
+        allCompaniesOption.value = "";
+        allCompaniesOption.textContent = "Todas as empresas";
+        companyFilter.appendChild(allCompaniesOption);
+
+        sortedCompanies.forEach((company) => {
+          const option = document.createElement("option");
+          option.value = company;
+          option.textContent = company;
+          companyFilter.appendChild(option);
+        });
+        companyFilter.value = companies.has(previousCompany) ? previousCompany : "";
+
         locationFilters.forEach(({ select, placeholder }, index) => {
           const previousSelections = locationFilters
             .slice(0, index)
             .map(({ select: previousSelect }) => previousSelect.value);
           const values = new Set(
-            [...positionMappings.values()]
+            locationFilterMappings
               .filter((mapping) =>
-                previousSelections.every((part, partIndex) =>
+                  (!companyFilter.value || mapping.company === companyFilter.value)
+                && previousSelections.every((part, partIndex) =>
                   !part || mapping.parts[partIndex] === part,
                 ),
               )
@@ -199,6 +307,180 @@
         return rows;
       }
 
+      function parseQuantity(rawQuantity, rowNumber) {
+        const value = rawQuantity.trim();
+        if (!value) return 0;
+
+        const normalized = value.includes(",")
+          ? value.replace(/\./g, "").replace(",", ".")
+          : /^\d{1,3}(?:\.\d{3})+$/.test(value)
+            ? value.replace(/\./g, "")
+            : value;
+        const quantity = Number(normalized);
+        if (!Number.isFinite(quantity)) {
+          throw new Error(`Quantidade inválida na linha ${rowNumber} da planilha.`);
+        }
+        return quantity;
+      }
+
+      function parseLocationParts(rawLocation) {
+        const separatorIndex = rawLocation.indexOf("-");
+        const sector = separatorIndex < 0
+          ? rawLocation
+          : rawLocation.slice(0, separatorIndex);
+        const remainingParts = separatorIndex < 0
+          ? []
+          : rawLocation.slice(separatorIndex + 1).split("-");
+        return [sector, ...remainingParts].map((part) => part.trim());
+      }
+
+      function getFilteredLocationMappings() {
+        const selectedParts = locationFilters.map(({ select }) => select.value);
+        const selectedCompany = companyFilter.value;
+        return locationFilterMappings.filter((mapping) =>
+          (!selectedCompany || mapping.company === selectedCompany)
+          && selectedParts.every((part, index) => !part || mapping.parts[index] === part),
+        );
+      }
+
+      function renderDashboardKpis(mappings) {
+        const companies = new Set();
+        const locations = new Set();
+        const skuCodes = new Set();
+        const totalStockLocations = new Set(
+          locationFilterMappings.map(({ location }) => location),
+        ).size;
+        mappings.forEach(({ company, location, code }) => {
+          companies.add(company);
+          locations.add(location);
+          if (code) skuCodes.add(code);
+        });
+
+        const numberFormat = new Intl.NumberFormat("pt-BR");
+        kpiCompanyCount.textContent = numberFormat.format(companies.size);
+        kpiLocationCount.textContent = numberFormat.format(locations.size);
+        kpiSkuCount.textContent = numberFormat.format(skuCodes.size);
+        kpiOccupancy.textContent = new Intl.NumberFormat("pt-BR", {
+          style: "percent",
+          maximumFractionDigits: 1,
+        }).format(totalStockLocations ? locations.size / totalStockLocations : 0);
+      }
+
+      function getCompanyColor(company) {
+        return companyColors.get(company) ?? multiCompanyColor;
+      }
+
+      function renderCompanyChart(chart, companyStats, metric) {
+        const values = [...companyStats].map(([company, stats]) => ({
+          company,
+          value: stats[metric].size,
+        })).sort((a, b) => b.value - a.value || a.company.localeCompare(b.company, "pt-BR"));
+        const maximum = Math.max(...values.map(({ value }) => value), 1);
+        const axisMaximum = maximum * 1.15;
+        const numberFormat = new Intl.NumberFormat("pt-BR");
+        const axisLabel = metric === "locations" ? "Localizações" : "SKUs";
+        const chartData = (minimumValue = 0) => values.map(({ company, value }) => ({
+          name: company,
+          value: value > 0 ? Math.max(value, minimumValue) : 0,
+          actualValue: value,
+          itemStyle: {
+            color: getCompanyColor(company),
+            borderRadius: 0,
+          },
+        }));
+
+        chart.setOption({
+          animation: false,
+          grid: {
+            left: 4,
+            right: 34,
+            top: 4,
+            bottom: 4,
+            containLabel: true,
+          },
+          xAxis: {
+            type: "value",
+            min: 0,
+            max: axisMaximum,
+            axisLabel: { show: false },
+            axisLine: { show: false },
+            axisTick: { show: false },
+            splitLine: { show: false },
+          },
+          yAxis: {
+            type: "category",
+            inverse: true,
+            data: values.map(({ company }) => company),
+            axisLabel: {
+              color: "#f4f7f8",
+              fontSize: 10,
+              width: 130,
+              overflow: "truncate",
+            },
+            axisLine: { show: false },
+            axisTick: { show: false },
+          },
+          series: [{
+            type: "bar",
+            barMaxWidth: 22,
+            barCategoryGap: "35%",
+            data: chartData(),
+            label: {
+              show: true,
+              position: "right",
+              color: "#bdc9ce",
+              fontSize: 9,
+              formatter: ({ data }) => numberFormat.format(data.actualValue),
+            },
+            emphasis: { disabled: true },
+          }],
+          tooltip: {
+            trigger: "item",
+            formatter: ({ data }) => {
+              const content = document.createElement("div");
+              const company = document.createElement("div");
+              company.textContent = data.name;
+              const value = document.createElement("div");
+              value.textContent = `${numberFormat.format(data.actualValue)} ${axisLabel.toLowerCase()}`;
+              content.append(company, value);
+              return content;
+            },
+          },
+        }, true);
+
+        const zeroPixel = chart.convertToPixel({ xAxisIndex: 0 }, 0);
+        const maximumPixel = chart.convertToPixel({ xAxisIndex: 0 }, axisMaximum);
+        const plotWidth = Math.abs(maximumPixel - zeroPixel);
+        if (plotWidth > 0) {
+          chart.setOption({
+            series: [{ data: chartData((axisMaximum * 8) / plotWidth) }],
+          });
+        }
+      }
+
+      function renderDashboardCharts(mappings) {
+        const companyStats = new Map();
+        mappings.forEach(({ company, location, code }) => {
+          if (!companyStats.has(company)) {
+            companyStats.set(company, {
+              locations: new Set(),
+              skus: new Set(),
+            });
+          }
+          const stats = companyStats.get(company);
+          stats.locations.add(location);
+          if (code) stats.skus.add(code);
+        });
+
+        renderCompanyChart(locationsByCompanyChart, companyStats, "locations");
+        renderCompanyChart(skusByCompanyChart, companyStats, "skus");
+      }
+
+      function updateDashboardForFilters() {
+        const mappings = getFilteredLocationMappings();
+        renderDashboardKpis(mappings);
+      }
+
       async function loadPositionMappings() {
         const response = await fetch(positionsCsvUrl, { cache: "no-cache" });
         if (!response.ok) {
@@ -207,43 +489,80 @@
 
         const rows = parseCsvRows(await response.text());
         const headers = rows.shift()?.map((header) => header.replace(/^\uFEFF/, "").trim().toUpperCase());
-        const columns = {
-          MAPA: headers?.indexOf("MAPA") ?? -1,
-          LOCALIZACAO: headers?.indexOf("LOCALIZACAO") ?? -1,
-          OCUPACAO: headers?.indexOf("OCUPACAO") ?? -1,
-        };
+        const columns = Object.fromEntries(
+          ["MAPA", "LOCALIZACAO", "COD", "DESCRICAO", "QTD", "TIPO", "EMPRESA"]
+            .map((header) => [header, headers?.indexOf(header) ?? -1]),
+        );
         if (Object.values(columns).some((index) => index < 0)) {
-          throw new Error("A planilha precisa conter as colunas MAPA, LOCALIZACAO e OCUPACAO.");
+          throw new Error("A planilha precisa conter as colunas MAPA, LOCALIZACAO, COD, DESCRICAO, QTD, TIPO e EMPRESA.");
         }
 
         const mappings = new Map();
+        const filterMappings = [];
+        const itemsByLocation = new Map();
         rows.forEach((row, index) => {
           const meshName = row[columns.MAPA]?.trim();
           const rawLocation = row[columns.LOCALIZACAO]?.trim();
-          const locationParts = rawLocation?.split("-").map((part) => part.trim()) ?? [];
-          const occupancy = row[columns.OCUPACAO]?.trim().toUpperCase();
+          const locationParts = rawLocation ? parseLocationParts(rawLocation) : [];
+          const company = row[columns.EMPRESA]?.trim();
+          const rawQuantity = row[columns.QTD]?.trim() ?? "";
           if (
             !meshName
-            || locationParts.length !== 5
+            || !rawLocation
+            || locationParts.length > 5
             || locationParts.some((part) => !part)
-            || !["S", "N"].includes(occupancy)
+            || !company
           ) {
             throw new Error(`Dados inválidos na linha ${index + 2} da planilha.`);
           }
-          if (mappings.has(meshName)) {
-            throw new Error(`O mesh "${meshName}" aparece mais de uma vez na planilha.`);
-          }
-          mappings.set(meshName, {
-            location: locationParts.join("-"),
-            parts: locationParts,
-            occupied: occupancy === "S",
+          const quantity = parseQuantity(rawQuantity, index + 2);
+          const location = locationParts.join(" - ");
+          const code = row[columns.COD]?.trim();
+          const item = {
+            code,
+            description: row[columns.DESCRICAO]?.trim(),
+            quantity: row[columns.QTD]?.trim(),
+            type: row[columns.TIPO]?.trim(),
+            company,
+          };
+          const paddedParts = [...locationParts, ...Array(5 - locationParts.length).fill("")];
+          filterMappings.push({
+            location,
+            parts: paddedParts,
+            company,
+            code,
+            quantity,
           });
+          if (!itemsByLocation.has(location)) itemsByLocation.set(location, []);
+          itemsByLocation.get(location).push(item);
+          if (meshName.toUpperCase() === "SEM ENDEREÇO") return;
+
+          const existingMapping = mappings.get(meshName);
+          if (existingMapping && existingMapping.location !== location) {
+            throw new Error(`O mesh "${meshName}" está associado a mais de uma localização na planilha.`);
+          }
+          if (existingMapping) {
+            existingMapping.companies.add(company);
+          } else {
+            mappings.set(meshName, {
+              location,
+              parts: paddedParts,
+              companies: new Set([company]),
+            });
+          }
         });
         if (mappings.size === 0) {
           throw new Error("A planilha não contém posições mapeadas.");
         }
 
-        return mappings;
+        mappings.forEach((mapping) => {
+          mapping.items = itemsByLocation.get(mapping.location);
+          mapping.companies = [...mapping.companies];
+        });
+        return {
+          mappings,
+          filterMappings,
+        };
       }
 
       function restoreObjectMaterials(model) {
@@ -282,13 +601,18 @@
         });
       }
 
+      function getMappingColor(mapping) {
+        if (mapping.companies.length > 1) return multiCompanyColor;
+        return getCompanyColor(mapping.companies[0]);
+      }
+
       function applyOccupancy(model) {
         model.traverse((object) => {
           const mapping = positionMappings.get(object.name);
           if (!object.isMesh || !mapping) return;
 
           object.visible = true;
-          if (!mapping.occupied) colorMesh(object, "#e0e1dd");
+          colorMesh(object, getMappingColor(mapping));
         });
       }
 
@@ -323,7 +647,8 @@
         if (!currentModel) return;
 
         const selectedParts = locationFilters.map(({ select }) => select.value);
-        const hasSelection = selectedParts.some(Boolean);
+        const selectedCompany = companyFilter.value;
+        const hasSelection = selectedParts.some(Boolean) || Boolean(selectedCompany);
         clearPositionFilter.classList.toggle("is-visible", hasSelection);
         saveOriginalMaterials(currentModel);
 
@@ -333,6 +658,7 @@
         }
 
         const selectedObjects = new Set();
+        const selectedColors = new Map();
         const selectedBounds = new THREE.Box3();
         let foundMatch = false;
 
@@ -340,13 +666,18 @@
           const mapping = positionMappings.get(object.name);
           if (
             !mapping
+            || (selectedCompany && !mapping.companies.includes(selectedCompany))
             || !selectedParts.every((part, index) => !part || mapping.parts[index] === part)
           ) return;
 
           foundMatch = true;
+          const selectionColor = selectedCompany
+            ? getCompanyColor(selectedCompany)
+            : getMappingColor(mapping);
           object.traverse((descendant) => {
             if (descendant.isMesh) {
               selectedObjects.add(descendant);
+              selectedColors.set(descendant, selectionColor);
               selectedBounds.expandByObject(descendant);
             }
           });
@@ -358,17 +689,12 @@
           if (selectedObjects.has(object)) {
             const originals = originalMaterials.get(object);
             const sourceMaterials = Array.isArray(originals) ? originals : [originals];
-            const highlightedMaterials = sourceMaterials.map((sourceMaterial) => {
+            const selectedMaterials = sourceMaterials.map((sourceMaterial) => {
               const material = sourceMaterial.clone();
-              if ("emissive" in material) {
-                material.emissive.set("#ffc71f");
-                material.emissiveIntensity = 0.42;
-              }
-              material.transparent = true;
-              material.opacity = 1;
+              if ("color" in material) material.color.set(selectedColors.get(object));
               return material;
             });
-            object.material = Array.isArray(originals) ? highlightedMaterials : highlightedMaterials[0];
+            object.material = Array.isArray(originals) ? selectedMaterials : selectedMaterials[0];
           } else {
             const originals = originalMaterials.get(object);
             const sourceMaterials = Array.isArray(originals) ? originals : [originals];
@@ -384,7 +710,7 @@
         });
 
         if (!foundMatch) {
-          showMessage("Nenhuma posição encontrada para os filtros selecionados.");
+          showMessage("Nenhum mesh 3D corresponde aos filtros. Confira a coluna MAPA da planilha.");
           return;
         }
 
@@ -397,6 +723,7 @@
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
         renderer.setSize(width, height);
+        dashboardCharts.forEach((chart) => chart.resize());
       }
 
       function hideComponentTooltip() {
@@ -439,7 +766,12 @@
           ) {
             mappedObject = mappedObject.parent;
           }
-          tooltipText = positionMappings.get(mappedObject?.name)?.location ?? candidate.name.trim();
+          const mapping = positionMappings.get(mappedObject?.name);
+          tooltipText = mapping
+            ? `${mapping.location}\n${mapping.items
+              .map((item) => `${item.code || item.description || "Item"} - ${item.quantity || "—"}`)
+              .join(" · ")}\n${[...new Set(mapping.items.map((item) => item.company))].join(", ")}`
+            : candidate.name.trim();
           break;
         }
 
@@ -493,13 +825,15 @@
         controls.update();
       }
 
-      async function loadModel(source, name) {
+      async function loadModel(source) {
         try {
-          positionMappings = await loadPositionMappings();
+          const positionData = await loadPositionMappings();
+          positionMappings = positionData.mappings;
+          locationFilterMappings = positionData.filterMappings;
+          renderDashboardKpis(getFilteredLocationMappings());
         } catch (error) {
           console.error("Não foi possível carregar os dados da planilha:", error);
           loadingScreen.classList.add("is-hidden");
-          modelName.textContent = "Falha ao carregar os dados do mapa";
           showMessage(`Não foi possível carregar a planilha: ${error.message}`);
           return;
         }
@@ -511,21 +845,22 @@
             currentModel = gltf.scene;
             try {
               colorNamedMeshes(currentModel, "mesh_2659", "#3a3a3a");
-              applyOccupancy(currentModel);
-              frameModel(currentModel);
               locationFilters.forEach(({ select }) => {
                 select.value = "";
               });
+              companyFilter.value = "";
               rebuildLocationFilterOptions();
+              renderDashboardCharts(locationFilterMappings);
+              updateDashboardForFilters();
+              applyOccupancy(currentModel);
+              frameModel(currentModel);
               clearPositionFilter.classList.remove("is-visible");
               scene.add(currentModel);
               loadingScreen.classList.add("is-hidden");
-              modelName.textContent = name;
               toast.classList.remove("is-visible");
             } catch (error) {
               currentModel = null;
               loadingScreen.classList.add("is-hidden");
-              modelName.textContent = `Falha ao carregar ${name}`;
               showMessage(error.message);
             }
           },
@@ -533,7 +868,6 @@
           (error) => {
             console.error("Não foi possível carregar o modelo GLB:", error);
             loadingScreen.classList.add("is-hidden");
-            modelName.textContent = `Falha ao carregar ${name}`;
             showMessage("Não foi possível carregar o GLB");
           },
         );
@@ -552,7 +886,16 @@
         }
       });
 
+      filtersButton.addEventListener("click", () => filterDialog.showModal());
+      document.querySelector("#close-filter-dialog").addEventListener("click", () => {
+        filterDialog.close();
+      });
+      filterDialog.addEventListener("click", (event) => {
+        if (event.target === filterDialog) filterDialog.close();
+      });
+
       window.addEventListener("resize", resize);
+      document.addEventListener("fullscreenchange", resize);
       resize();
 
       locationFilters.forEach(({ select }, index) => {
@@ -561,17 +904,26 @@
             nextSelect.value = "";
           });
           rebuildLocationFilterOptions();
+          updateDashboardForFilters();
           applyPositionFilter();
         });
+      });
+
+      companyFilter.addEventListener("change", () => {
+        rebuildLocationFilterOptions();
+        updateDashboardForFilters();
+        applyPositionFilter();
       });
 
       clearPositionFilter.addEventListener("click", () => {
         locationFilters.forEach(({ select }) => {
           select.value = "";
         });
+        companyFilter.value = "";
         rebuildLocationFilterOptions();
+        updateDashboardForFilters();
         applyPositionFilter();
-        locationFilters[0].select.focus();
+        filtersButton.focus();
       });
 
       function animate() {
@@ -581,7 +933,7 @@
       }
       animate();
 
-      loadModel("./assets/armazem.glb", "Armazém");
+      loadModel("./assets/armazem.glb");
     </script>
   </body>
 </html>
