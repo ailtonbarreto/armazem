@@ -52,12 +52,10 @@
             </div>
             <div class="analytics-actions">
               <button id="clear-position-filter" class="position-filter-clear" type="button" aria-label="Limpar filtros" title="Limpar filtros">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.6 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.4-3" /></svg>
-                <span>Limpar filtros</span>
+                <span class="material-symbols-rounded" aria-hidden="true">delete</span>
               </button>
               <button id="filters-button" class="button filters-button" type="button" aria-haspopup="dialog" aria-controls="filter-dialog">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4" /></svg>
-                Filtros
+                <span class="material-symbols-rounded" aria-hidden="true">filter_list</span>
               </button>
             </div>
           </div>
@@ -151,12 +149,14 @@
       const viewer = document.querySelector(".scene-view");
       const filterDialog = document.querySelector("#filter-dialog");
       const filtersButton = document.querySelector("#filters-button");
+      const firstKpiCard = document.querySelector(".kpi-card");
       const locationsByCompanyTable = document.querySelector("#locations-by-company-table tbody");
       const skusByCompanyTable = document.querySelector("#skus-by-company-table tbody");
       const kpiCompanyCount = document.querySelector("#kpi-companies");
       const kpiLocationCount = document.querySelector("#kpi-locations");
       const kpiSkuCount = document.querySelector("#kpi-skus");
       const kpiOccupancy = document.querySelector("#kpi-occupancy");
+      const TOTAL_WAREHOUSE_ADDRESSES = 602;
       const scene = new THREE.Scene();
       scene.background = new THREE.Color("#0d2b39");
 
@@ -214,6 +214,47 @@
         "#fabed4",
         "#9a6324",
       ];
+      function hslToHex(hue, saturation, lightness) {
+        const saturationRatio = saturation / 100;
+        const lightnessRatio = lightness / 100;
+        const chroma = (1 - Math.abs(2 * lightnessRatio - 1)) * saturationRatio;
+        const sector = hue / 60;
+        const secondary = chroma * (1 - Math.abs((sector % 2) - 1));
+        let red = 0;
+        let green = 0;
+        let blue = 0;
+
+        if (sector >= 0 && sector < 1) [red, green] = [chroma, secondary];
+        else if (sector < 2) [red, green] = [secondary, chroma];
+        else if (sector < 3) [green, blue] = [chroma, secondary];
+        else if (sector < 4) [green, blue] = [secondary, chroma];
+        else if (sector < 5) [red, blue] = [secondary, chroma];
+        else [red, blue] = [chroma, secondary];
+
+        const match = lightnessRatio - chroma / 2;
+        const toHex = (channel) => Math.round((channel + match) * 255)
+          .toString(16)
+          .padStart(2, "0");
+        return `#${toHex(red)}${toHex(green)}${toHex(blue)}`;
+      }
+
+      function getDistinctCompanyColor(index, usedColors) {
+        if (index < companyColorPalette.length) {
+          const paletteColor = companyColorPalette[index];
+          if (!usedColors.has(paletteColor)) return paletteColor;
+        }
+
+        const extendedIndex = index - companyColorPalette.length;
+        let attempt = 0;
+        while (attempt < 360) {
+          const hue = ((extendedIndex + attempt) * 137.508 + 23) % 360;
+          const lightness = 44 + ((Math.floor((extendedIndex + attempt) / 12) % 3) * 8);
+          const candidate = hslToHex(hue, 68, lightness);
+          if (!usedColors.has(candidate)) return candidate;
+          attempt += 1;
+        }
+        return hslToHex((index * 137.508) % 360, 68, 44);
+      }
       const multiCompanyColor = "#f5f7fa";
       let positionMappings = new Map();
       let locationFilterMappings = [];
@@ -225,8 +266,11 @@
         );
         const sortedCompanies = [...companies].sort((a, b) => a.localeCompare(b, "pt-BR"));
         companyColors.clear();
+        const usedCompanyColors = new Set();
         sortedCompanies.forEach((company, index) => {
-          companyColors.set(company, companyColorPalette[index % companyColorPalette.length]);
+          const companyColor = getDistinctCompanyColor(index, usedCompanyColors);
+          usedCompanyColors.add(companyColor);
+          companyColors.set(company, companyColor);
         });
         const previousCompany = companyFilter.value;
         companyFilter.replaceChildren();
@@ -354,9 +398,6 @@
         const companies = new Set();
         const locations = new Set();
         const skuCodes = new Set();
-        const totalStockLocations = new Set(
-          locationFilterMappings.map(({ location }) => location),
-        ).size;
         mappings.forEach(({ company, location, code }) => {
           companies.add(company);
           locations.add(location);
@@ -370,7 +411,7 @@
         kpiOccupancy.textContent = new Intl.NumberFormat("pt-BR", {
           style: "percent",
           maximumFractionDigits: 1,
-        }).format(totalStockLocations ? locations.size / totalStockLocations : 0);
+        }).format(locations.size / TOTAL_WAREHOUSE_ADDRESSES);
       }
 
       function getCompanyColor(company) {
@@ -672,6 +713,13 @@
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
         renderer.setSize(width, height);
+        if (filterDialog.open) syncFilterDialogWidth();
+      }
+
+      function syncFilterDialogWidth() {
+        filterDialog.style.width = window.matchMedia("(max-width: 680px)").matches
+          ? "90vw"
+          : `${firstKpiCard.getBoundingClientRect().width}px`;
       }
 
       function hideComponentTooltip() {
@@ -797,7 +845,7 @@
             if (currentModel) scene.remove(currentModel);
             currentModel = gltf.scene;
             try {
-              colorNamedMeshes(currentModel, "mesh_2659", "#3a3a3a");
+              colorNamedMeshes(currentModel, "mesh_4235", "#3a3a3a");
               locationFilters.forEach(({ select }) => {
                 select.value = "";
               });
@@ -839,7 +887,10 @@
         }
       });
 
-      filtersButton.addEventListener("click", () => filterDialog.showModal());
+      filtersButton.addEventListener("click", () => {
+        syncFilterDialogWidth();
+        filterDialog.showModal();
+      });
       document.querySelector("#close-filter-dialog").addEventListener("click", () => {
         filterDialog.close();
       });
