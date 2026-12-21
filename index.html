@@ -20,6 +20,10 @@
   </head>
   <body>
     <main class="app-shell">
+      <button id="filters-button" class="button filters-button" type="button" aria-label="Abrir filtros" title="Abrir filtros" aria-haspopup="dialog" aria-expanded="false" aria-controls="filter-dialog">
+        <span class="material-symbols-rounded" aria-hidden="true">menu</span>
+      </button>
+
       <section class="dashboard-kpis" aria-label="Indicadores do estoque">
         <article class="kpi-card">
           <span class="material-symbols-rounded kpi-icon" aria-hidden="true">domain</span>
@@ -45,37 +49,37 @@
 
       <section class="workspace" aria-label="Armazém e filtros">
         <section class="analytics-panel" aria-label="Resumo do estoque">
-          <div class="analytics-heading">
-            <div>
-              <span class="analytics-eyebrow">Visão geral</span>
-              <h2>Distribuição</h2>
-            </div>
-            <div class="analytics-actions">
-              <button id="clear-position-filter" class="position-filter-clear" type="button" aria-label="Limpar filtros" title="Limpar filtros">
-                <span class="material-symbols-rounded" aria-hidden="true">delete</span>
-              </button>
-              <button id="filters-button" class="button filters-button" type="button" aria-haspopup="dialog" aria-controls="filter-dialog">
-                <span class="material-symbols-rounded" aria-hidden="true">filter_list</span>
-              </button>
-            </div>
+          <div class="analytics-tables">
+            <article class="table-card">
+              <h3>Localizações por empresa</h3>
+              <div class="table-scroll" tabindex="0" aria-label="Tabela rolável de localizações por empresa">
+                <table id="locations-by-company-table" class="company-summary-table">
+                  <thead><tr><th scope="col">Empresa</th><th scope="col">Localizações</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </article>
+            <article class="table-card">
+              <h3>SKUs por empresa</h3>
+              <div class="table-scroll" tabindex="0" aria-label="Tabela rolável de SKUs por empresa">
+                <table id="skus-by-company-table" class="company-summary-table">
+                  <thead><tr><th scope="col">Empresa</th><th scope="col">SKUs</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </article>
           </div>
-          <article class="table-card">
-            <h3>Localizações por empresa</h3>
-            <div class="table-scroll" tabindex="0" aria-label="Tabela rolável de localizações por empresa">
-              <table id="locations-by-company-table" class="company-summary-table">
-                <thead><tr><th scope="col">Empresa</th><th scope="col">Localizações</th></tr></thead>
-                <tbody></tbody>
-              </table>
+          <article class="table-card customer-abc-card">
+            <div class="customer-abc-heading">
+              <div>
+                <h3>Curva ABC de clientes</h3>
+              </div>
             </div>
-          </article>
-          <article class="table-card">
-            <h3>SKUs por empresa</h3>
-            <div class="table-scroll" tabindex="0" aria-label="Tabela rolável de SKUs por empresa">
-              <table id="skus-by-company-table" class="company-summary-table">
-                <thead><tr><th scope="col">Empresa</th><th scope="col">SKUs</th></tr></thead>
-                <tbody></tbody>
-              </table>
-            </div>
+            <div id="customer-abc-chart" class="customer-abc-chart"></div>
+            <div id="customer-abc-legend" class="customer-abc-legend" aria-label="Resumo das classes ABC"></div>
+            <p id="customer-abc-empty" class="customer-abc-empty" role="status" hidden>
+              Não há localizações para calcular a curva ABC.
+            </p>
           </article>
         </section>
 
@@ -102,7 +106,7 @@
       </section>
 
       <dialog id="filter-dialog" class="filter-dialog" aria-labelledby="filter-dialog-title">
-        <section class="position-filter" aria-label="Filtros por localização e empresa">
+        <section class="position-filter" aria-label="Filtros por produto, localização e empresa">
           <div class="position-filter-heading">
             <h2 id="filter-dialog-title">Filtros</h2>
             <button id="close-filter-dialog" class="position-filter-close" type="button" aria-label="Fechar filtros" title="Fechar filtros">×</button>
@@ -111,6 +115,20 @@
             <div class="position-filter-field">
               <label for="company-filter">Empresa</label>
               <select id="company-filter"><option value="">Todas as empresas</option></select>
+            </div>
+            <div class="position-filter-field">
+              <label id="product-filter-label" for="product-filter-trigger">Produto (descrição)</label>
+              <div id="product-select" class="product-select">
+                <input id="product-filter" type="hidden" value="" />
+                <button id="product-filter-trigger" class="product-select-trigger" type="button" aria-labelledby="product-filter-label product-filter-value" aria-haspopup="listbox" aria-expanded="false" aria-controls="product-options">
+                  <span id="product-filter-value">Todos os produtos</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+                </button>
+                <div id="product-filter-menu" class="product-select-menu" hidden>
+                  <input id="product-search" class="product-select-search" type="search" placeholder="Filtrar opções" autocomplete="off" aria-labelledby="product-filter-label" aria-controls="product-options" />
+                  <div id="product-options" class="product-select-options" role="listbox" aria-label="Opções de produto"></div>
+                </div>
+              </div>
             </div>
             <div class="position-filter-field">
               <label for="sector-filter">Setor</label>
@@ -133,6 +151,10 @@
               <select id="position-filter"><option value="">Todas as posições</option></select>
             </div>
           </div>
+          <button id="clear-sidebar-filters" class="position-filter-clear position-filter-clear-sidebar clear-position-filter-button" type="button" aria-label="Remover filtros aplicados" title="Remover filtros aplicados">
+            <span class="material-symbols-rounded" aria-hidden="true">delete</span>
+            <span>Remover filtros</span>
+          </button>
         </section>
       </dialog>
     </main>
@@ -149,14 +171,16 @@
       const viewer = document.querySelector(".scene-view");
       const filterDialog = document.querySelector("#filter-dialog");
       const filtersButton = document.querySelector("#filters-button");
-      const firstKpiCard = document.querySelector(".kpi-card");
       const locationsByCompanyTable = document.querySelector("#locations-by-company-table tbody");
       const skusByCompanyTable = document.querySelector("#skus-by-company-table tbody");
+      const customerAbcChart = document.querySelector("#customer-abc-chart");
+      const customerAbcLegend = document.querySelector("#customer-abc-legend");
+      const customerAbcEmpty = document.querySelector("#customer-abc-empty");
       const kpiCompanyCount = document.querySelector("#kpi-companies");
       const kpiLocationCount = document.querySelector("#kpi-locations");
       const kpiSkuCount = document.querySelector("#kpi-skus");
       const kpiOccupancy = document.querySelector("#kpi-occupancy");
-      const TOTAL_WAREHOUSE_ADDRESSES = 602;
+      const TOTAL_WAREHOUSE_ADDRESSES = 632;
       const scene = new THREE.Scene();
       scene.background = new THREE.Color("#0d2b39");
 
@@ -198,7 +222,14 @@
         { select: document.querySelector("#position-filter"), placeholder: "Todas as posições" },
       ];
       const companyFilter = document.querySelector("#company-filter");
-      const clearPositionFilter = document.querySelector("#clear-position-filter");
+      const productSearch = document.querySelector("#product-search");
+      const productFilter = document.querySelector("#product-filter");
+      const productSelect = document.querySelector("#product-select");
+      const productFilterTrigger = document.querySelector("#product-filter-trigger");
+      const productFilterValue = document.querySelector("#product-filter-value");
+      const productFilterMenu = document.querySelector("#product-filter-menu");
+      const productOptions = document.querySelector("#product-options");
+      const clearPositionFilterButtons = [...document.querySelectorAll(".clear-position-filter-button")];
       const originalMaterials = new WeakMap();
       const companyColors = new Map();
       const companyColorPalette = [
@@ -318,6 +349,7 @@
           });
           select.value = values.has(selectedValue) ? selectedValue : "";
         });
+        rebuildProductOptions();
       }
 
       function parseCsvRows(csv) {
@@ -388,10 +420,80 @@
       function getFilteredLocationMappings() {
         const selectedParts = locationFilters.map(({ select }) => select.value);
         const selectedCompany = companyFilter.value;
+        const selectedProduct = productFilter.value.trim().toLocaleLowerCase("pt-BR");
         return locationFilterMappings.filter((mapping) =>
           (!selectedCompany || mapping.company === selectedCompany)
+          && matchesProductDescription(mapping.description, selectedProduct)
           && selectedParts.every((part, index) => !part || mapping.parts[index] === part),
         );
+      }
+
+      function matchesProductDescription(description, searchTerm) {
+        return !searchTerm || description.toLocaleLowerCase("pt-BR") === searchTerm;
+      }
+
+      function rebuildProductOptions() {
+        const selectedParts = locationFilters.map(({ select }) => select.value);
+        const selectedCompany = companyFilter.value;
+        const searchTerm = productSearch.value.trim().toLocaleLowerCase("pt-BR");
+        const descriptions = new Set(
+          locationFilterMappings
+            .filter((mapping) =>
+              (!selectedCompany || mapping.company === selectedCompany)
+              && selectedParts.every((part, index) => !part || mapping.parts[index] === part),
+            )
+            .map(({ description }) => description)
+            .filter((description) =>
+              description && description.toLocaleLowerCase("pt-BR").includes(searchTerm),
+            ),
+        );
+        if (!descriptions.has(productFilter.value)) {
+          productFilter.value = "";
+          productFilterValue.textContent = "Todos os produtos";
+        }
+
+        productOptions.replaceChildren(createProductOption("", "Todos os produtos"));
+        [...descriptions].sort((a, b) => a.localeCompare(b, "pt-BR")).forEach((description) => {
+          productOptions.appendChild(createProductOption(description, description));
+        });
+        if (descriptions.size === 0) {
+          const emptyMessage = document.createElement("div");
+          emptyMessage.className = "product-select-empty";
+          emptyMessage.setAttribute("role", "status");
+          emptyMessage.textContent = "Nenhum produto encontrado";
+          productOptions.appendChild(emptyMessage);
+        }
+      }
+
+      function createProductOption(value, label) {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "product-select-option";
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", String(productFilter.value === value));
+        option.dataset.value = value;
+        option.textContent = label;
+        return option;
+      }
+
+      function setProductSelectOpen(isOpen) {
+        productFilterMenu.hidden = !isOpen;
+        productFilterTrigger.setAttribute("aria-expanded", String(isOpen));
+        if (isOpen) {
+          rebuildProductOptions();
+          productSearch.focus();
+        }
+      }
+
+      function selectProduct(description) {
+        productFilter.value = description;
+        productFilterValue.textContent = description || "Todos os produtos";
+        productSearch.value = "";
+        setProductSelectOpen(false);
+        rebuildProductOptions();
+        updateDashboardForFilters();
+        applyPositionFilter();
+        productFilterTrigger.focus();
       }
 
       function renderDashboardKpis(mappings) {
@@ -448,6 +550,101 @@
         }));
       }
 
+      function renderCustomerAbcChart(companyStats) {
+        const customers = [...companyStats].map(([company, stats]) => ({
+          company,
+          locations: stats.locations.size,
+        })).filter(({ locations }) => locations > 0)
+          .sort((a, b) => b.locations - a.locations || a.company.localeCompare(b.company, "pt-BR"));
+        const totalLocations = customers.reduce((total, customer) => total + customer.locations, 0);
+        customerAbcChart.replaceChildren();
+        customerAbcLegend.replaceChildren();
+        customerAbcEmpty.hidden = totalLocations > 0;
+        if (totalLocations === 0) return;
+
+        const svgNamespace = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNamespace, "svg");
+        svg.setAttribute("viewBox", "0 0 640 240");
+        svg.setAttribute("preserveAspectRatio", "none");
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", `Gráfico de barras ABC com escala visual de raiz quadrada iniciada em zero, para ${customers.length} clientes ordenados por quantidade de localizações`);
+
+        const plot = { left: 44, right: 626, top: 28, bottom: 230 };
+        const plotWidth = plot.right - plot.left;
+        const plotHeight = plot.bottom - plot.top;
+        const xForCustomer = (index) => plot.left + (index / customers.length) * plotWidth;
+        const maxLocations = customers.reduce((maximum, customer) => Math.max(maximum, customer.locations), 0);
+        const tickCount = 4;
+        const tickStep = Math.ceil(maxLocations / tickCount);
+        const maxScale = tickStep * tickCount;
+        const yForLocationCount = (count) => plot.bottom - Math.sqrt(count / maxScale) * plotHeight;
+        const classCounts = { A: 0, B: 0, C: 0 };
+        const classLocations = { A: 0, B: 0, C: 0 };
+        let cumulativeLocations = 0;
+
+        customers.forEach((customer) => {
+          const shareBeforeCustomer = cumulativeLocations / totalLocations;
+          const customerClass = shareBeforeCustomer < 0.8 ? "A" : shareBeforeCustomer < 0.95 ? "B" : "C";
+          customer.class = customerClass;
+          classCounts[customerClass] += 1;
+          classLocations[customerClass] += customer.locations;
+          cumulativeLocations += customer.locations;
+        });
+
+        const numberFormat = new Intl.NumberFormat("pt-BR");
+        for (let tick = 0; tick <= tickCount; tick += 1) {
+          const value = tickStep * tick;
+          const y = yForLocationCount(value);
+          const label = document.createElementNS(svgNamespace, "text");
+          label.setAttribute("x", String(plot.left - 8));
+          label.setAttribute("y", String(y + 4));
+          label.setAttribute("class", "abc-axis-label");
+          label.setAttribute("text-anchor", "end");
+          label.textContent = numberFormat.format(value);
+          svg.appendChild(label);
+        }
+
+        const classLabels = ["A", "B", "C"];
+        const barShareFormat = new Intl.NumberFormat("pt-BR", {
+          style: "percent",
+          maximumFractionDigits: 1,
+        });
+        customers.forEach((customer, index) => {
+          const barSlot = plotWidth / customers.length;
+          const barWidth = Math.max(2, barSlot * 0.72);
+          const bar = document.createElementNS(svgNamespace, "rect");
+          bar.setAttribute("x", String(xForCustomer(index) + (barSlot - barWidth) / 2));
+          bar.setAttribute("y", String(yForLocationCount(customer.locations)));
+          bar.setAttribute("width", String(barWidth));
+          bar.setAttribute("height", String(plot.bottom - yForLocationCount(customer.locations)));
+          bar.setAttribute("class", `abc-bar abc-bar-${customer.class.toLowerCase()}`);
+          const share = barShareFormat.format(customer.locations / totalLocations);
+          const tooltipText = `${customer.company}\n${share} do total · ${numberFormat.format(customer.locations)} localizações`;
+          bar.setAttribute("aria-label", tooltipText);
+          const title = document.createElementNS(svgNamespace, "title");
+          title.textContent = tooltipText;
+          bar.appendChild(title);
+          svg.appendChild(bar);
+        });
+        customerAbcChart.appendChild(svg);
+
+        const percentFormat = new Intl.NumberFormat("pt-BR", {
+          style: "percent",
+          maximumFractionDigits: 0,
+        });
+        classLabels.forEach((customerClass) => {
+          if (classCounts[customerClass] === 0) return;
+          const item = document.createElement("div");
+          item.className = `customer-abc-legend-item abc-class-${customerClass.toLowerCase()}`;
+          const label = document.createElement("strong");
+          label.textContent = `Classe ${customerClass}`;
+          const summary = document.createElement("span");
+          summary.textContent = `${numberFormat.format(classCounts[customerClass])} clientes · ${percentFormat.format(classLocations[customerClass] / totalLocations)}`;
+          item.append(label, summary);
+          customerAbcLegend.appendChild(item);
+        });
+      }
+
       function renderDashboardTables(mappings) {
         const companyStats = new Map();
         mappings.forEach(({ company, location, code }) => {
@@ -464,11 +661,13 @@
 
         renderCompanyTable(locationsByCompanyTable, companyStats, "locations");
         renderCompanyTable(skusByCompanyTable, companyStats, "skus");
+        renderCustomerAbcChart(companyStats);
       }
 
       function updateDashboardForFilters() {
         const mappings = getFilteredLocationMappings();
         renderDashboardKpis(mappings);
+        renderDashboardTables(mappings);
       }
 
       async function loadPositionMappings() {
@@ -510,7 +709,7 @@
           const code = row[columns.COD]?.trim();
           const item = {
             code,
-            description: row[columns.DESCRICAO]?.trim(),
+            description: row[columns.DESCRICAO]?.trim() ?? "",
             quantity: row[columns.QTD]?.trim(),
             type: row[columns.TIPO]?.trim(),
             company,
@@ -521,6 +720,7 @@
             parts: paddedParts,
             company,
             code,
+            description: item.description,
             quantity,
           });
           if (!itemsByLocation.has(location)) itemsByLocation.set(location, []);
@@ -638,8 +838,13 @@
 
         const selectedParts = locationFilters.map(({ select }) => select.value);
         const selectedCompany = companyFilter.value;
-        const hasSelection = selectedParts.some(Boolean) || Boolean(selectedCompany);
-        clearPositionFilter.classList.toggle("is-visible", hasSelection);
+        const selectedProduct = productFilter.value.trim().toLocaleLowerCase("pt-BR");
+        const hasSelection = selectedParts.some(Boolean)
+          || Boolean(selectedCompany)
+          || Boolean(selectedProduct);
+        clearPositionFilterButtons.forEach((button) => {
+          button.classList.toggle("is-visible", hasSelection);
+        });
         saveOriginalMaterials(currentModel);
 
         if (!hasSelection) {
@@ -657,6 +862,8 @@
           if (
             !mapping
             || (selectedCompany && !mapping.companies.includes(selectedCompany))
+            || (selectedProduct && !mapping.items.some(({ description }) =>
+              matchesProductDescription(description, selectedProduct)))
             || !selectedParts.every((part, index) => !part || mapping.parts[index] === part)
           ) return;
 
@@ -713,13 +920,6 @@
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
         renderer.setSize(width, height);
-        if (filterDialog.open) syncFilterDialogWidth();
-      }
-
-      function syncFilterDialogWidth() {
-        filterDialog.style.width = window.matchMedia("(max-width: 680px)").matches
-          ? "90vw"
-          : `${firstKpiCard.getBoundingClientRect().width}px`;
       }
 
       function hideComponentTooltip() {
@@ -831,6 +1031,7 @@
           const positionData = await loadPositionMappings();
           positionMappings = positionData.mappings;
           locationFilterMappings = positionData.filterMappings;
+          rebuildProductOptions();
           renderDashboardKpis(getFilteredLocationMappings());
         } catch (error) {
           console.error("Não foi possível carregar os dados da planilha:", error);
@@ -845,17 +1046,18 @@
             if (currentModel) scene.remove(currentModel);
             currentModel = gltf.scene;
             try {
-              colorNamedMeshes(currentModel, "mesh_4235", "#3a3a3a");
+              colorNamedMeshes(currentModel, "mesh_3955", "#3a3a3a");
               locationFilters.forEach(({ select }) => {
                 select.value = "";
               });
               companyFilter.value = "";
               rebuildLocationFilterOptions();
-              renderDashboardTables(locationFilterMappings);
               updateDashboardForFilters();
               applyOccupancy(currentModel);
               frameModel(currentModel);
-              clearPositionFilter.classList.remove("is-visible");
+              clearPositionFilterButtons.forEach((button) => {
+                button.classList.remove("is-visible");
+              });
               scene.add(currentModel);
               loadingScreen.classList.add("is-hidden");
               toast.classList.remove("is-visible");
@@ -888,14 +1090,81 @@
       });
 
       filtersButton.addEventListener("click", () => {
-        syncFilterDialogWidth();
         filterDialog.showModal();
+        filtersButton.setAttribute("aria-expanded", "true");
       });
       document.querySelector("#close-filter-dialog").addEventListener("click", () => {
+        setProductSelectOpen(false);
+        filtersButton.setAttribute("aria-expanded", "false");
         filterDialog.close();
       });
+      filterDialog.addEventListener("close", () => {
+        setProductSelectOpen(false);
+        filtersButton.setAttribute("aria-expanded", "false");
+      });
+      filterDialog.addEventListener("cancel", () => {
+        setProductSelectOpen(false);
+        filtersButton.setAttribute("aria-expanded", "false");
+      });
       filterDialog.addEventListener("click", (event) => {
-        if (event.target === filterDialog) filterDialog.close();
+        if (event.target === filterDialog) {
+          setProductSelectOpen(false);
+          filtersButton.setAttribute("aria-expanded", "false");
+          filterDialog.close();
+        }
+      });
+      document.addEventListener("pointerdown", (event) => {
+        if (!productSelect.contains(event.target)) setProductSelectOpen(false);
+      });
+
+      productFilterTrigger.addEventListener("click", () => {
+        setProductSelectOpen(productFilterMenu.hidden);
+      });
+      productFilterTrigger.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown" && productFilterMenu.hidden) {
+          event.preventDefault();
+          setProductSelectOpen(true);
+        }
+      });
+      productSearch.addEventListener("input", () => {
+        const selectedDescription = productFilter.value;
+        rebuildProductOptions();
+        if (productFilter.value !== selectedDescription) {
+          updateDashboardForFilters();
+          applyPositionFilter();
+        }
+      });
+      productSearch.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          setProductSelectOpen(false);
+          productFilterTrigger.focus();
+        } else if (event.key === "ArrowDown") {
+          const firstOption = productOptions.querySelector(".product-select-option");
+          if (firstOption) {
+            event.preventDefault();
+            firstOption.focus();
+          }
+        }
+      });
+      productOptions.addEventListener("click", (event) => {
+        const option = event.target.closest(".product-select-option");
+        if (option) selectProduct(option.dataset.value);
+      });
+      productOptions.addEventListener("keydown", (event) => {
+        const option = event.target.closest(".product-select-option");
+        if (!option) return;
+        if (event.key === "ArrowDown" && option.nextElementSibling?.classList.contains("product-select-option")) {
+          event.preventDefault();
+          option.nextElementSibling.focus();
+        } else if (event.key === "ArrowUp") {
+          event.preventDefault();
+          const previousOption = option.previousElementSibling;
+          if (previousOption?.classList.contains("product-select-option")) previousOption.focus();
+          else productSearch.focus();
+        } else if (event.key === "Escape") {
+          setProductSelectOpen(false);
+          productFilterTrigger.focus();
+        }
       });
 
       window.addEventListener("resize", resize);
@@ -919,15 +1188,24 @@
         applyPositionFilter();
       });
 
-      clearPositionFilter.addEventListener("click", () => {
+      function resetFilters() {
         locationFilters.forEach(({ select }) => {
           select.value = "";
         });
         companyFilter.value = "";
+        productSearch.value = "";
+        productFilter.value = "";
+        productFilterValue.textContent = "Todos os produtos";
+        setProductSelectOpen(false);
         rebuildLocationFilterOptions();
         updateDashboardForFilters();
         applyPositionFilter();
-        filtersButton.focus();
+        if (filterDialog.open) document.querySelector("#close-filter-dialog").focus();
+        else filtersButton.focus();
+      }
+
+      clearPositionFilterButtons.forEach((button) => {
+        button.addEventListener("click", resetFilters);
       });
 
       function animate() {
@@ -937,7 +1215,7 @@
       }
       animate();
 
-      loadModel("./assets/armazem.glb");
+      loadModel("./assets/armazem1.glb");
     </script>
   </body>
 </html>
