@@ -2,7 +2,6 @@
 
 :root {
   --layout-gap: 24px;
-  --analytics-column-width: clamp(360px, 43vw, 720px);
   --workspace-inline-padding: clamp(16px, 3vw, 40px);
   --workspace-inline-padding-left: clamp(44px, 3vw, 48px);
   --dashboard-kpi-top-padding: var(--layout-gap);
@@ -59,7 +58,7 @@ button {
   flex: 1 1 auto;
   width: 100%;
   min-height: 0;
-  grid-template-columns: var(--analytics-column-width) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--layout-gap);
   padding: 0 var(--workspace-inline-padding) var(--layout-gap) var(--workspace-inline-padding-left);
   overflow: hidden;
@@ -486,9 +485,30 @@ button {
   text-align: right;
 }
 
+.product-summary-table th:first-child {
+  width: 90px;
+}
+
+.product-summary-table th:last-child {
+  width: auto;
+  text-align: left;
+}
+
 .company-summary-table td {
   padding: 8px 6px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.product-summary-table td:first-child {
+  color: var(--text-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.product-summary-table td:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .company-summary-table tbody tr:hover {

@@ -54,16 +54,16 @@
               <h3>Localizações por empresa</h3>
               <div class="table-scroll" tabindex="0" aria-label="Tabela rolável de localizações por empresa">
                 <table id="locations-by-company-table" class="company-summary-table">
-                  <thead><tr><th scope="col">Empresa</th><th scope="col">Localizações</th></tr></thead>
+                  <thead><tr><th scope="col">Empresa</th><th scope="col">Localizações</th><th scope="col">Qtd. SKU</th></tr></thead>
                   <tbody></tbody>
                 </table>
               </div>
             </article>
             <article class="table-card">
-              <h3>SKUs por empresa</h3>
-              <div class="table-scroll" tabindex="0" aria-label="Tabela rolável de SKUs por empresa">
-                <table id="skus-by-company-table" class="company-summary-table">
-                  <thead><tr><th scope="col">Empresa</th><th scope="col">SKUs</th></tr></thead>
+              <h3>Produtos</h3>
+              <div class="table-scroll" tabindex="0" aria-label="Tabela rolável de produtos">
+                <table id="products-table" class="company-summary-table product-summary-table">
+                  <thead><tr><th scope="col">SKU</th><th scope="col">Descrição</th></tr></thead>
                   <tbody></tbody>
                 </table>
               </div>
@@ -117,16 +117,16 @@
               <select id="company-filter"><option value="">Todas as empresas</option></select>
             </div>
             <div class="position-filter-field">
-              <label id="product-filter-label" for="product-filter-trigger">Produto (descrição)</label>
+              <label id="product-filter-label" for="product-filter-trigger">Produto (código)</label>
               <div id="product-select" class="product-select">
                 <input id="product-filter" type="hidden" value="" />
                 <button id="product-filter-trigger" class="product-select-trigger" type="button" aria-labelledby="product-filter-label product-filter-value" aria-haspopup="listbox" aria-expanded="false" aria-controls="product-options">
-                  <span id="product-filter-value">Todos os produtos</span>
+                  <span id="product-filter-value">Todos os códigos</span>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
                 </button>
                 <div id="product-filter-menu" class="product-select-menu" hidden>
-                  <input id="product-search" class="product-select-search" type="search" placeholder="Filtrar opções" autocomplete="off" aria-labelledby="product-filter-label" aria-controls="product-options" />
-                  <div id="product-options" class="product-select-options" role="listbox" aria-label="Opções de produto"></div>
+                  <input id="product-search" class="product-select-search" type="search" placeholder="Buscar código" autocomplete="off" aria-labelledby="product-filter-label" aria-controls="product-options" />
+                  <div id="product-options" class="product-select-options" role="listbox" aria-label="Códigos de produtos"></div>
                 </div>
               </div>
             </div>
@@ -172,7 +172,7 @@
       const filterDialog = document.querySelector("#filter-dialog");
       const filtersButton = document.querySelector("#filters-button");
       const locationsByCompanyTable = document.querySelector("#locations-by-company-table tbody");
-      const skusByCompanyTable = document.querySelector("#skus-by-company-table tbody");
+      const productsTable = document.querySelector("#products-table tbody");
       const customerAbcChart = document.querySelector("#customer-abc-chart");
       const customerAbcLegend = document.querySelector("#customer-abc-legend");
       const customerAbcEmpty = document.querySelector("#customer-abc-empty");
@@ -180,7 +180,6 @@
       const kpiLocationCount = document.querySelector("#kpi-locations");
       const kpiSkuCount = document.querySelector("#kpi-skus");
       const kpiOccupancy = document.querySelector("#kpi-occupancy");
-      const TOTAL_WAREHOUSE_ADDRESSES = 632;
       const scene = new THREE.Scene();
       scene.background = new THREE.Color("#0d2b39");
 
@@ -233,7 +232,6 @@
       const originalMaterials = new WeakMap();
       const companyColors = new Map();
       const companyColorPalette = [
-        "#e6194b",
         "#f58231",
         "#3cb44b",
         "#469990",
@@ -241,8 +239,6 @@
         "#4363d8",
         "#000075",
         "#911eb4",
-        "#f032e6",
-        "#fabed4",
         "#9a6324",
       ];
       function hslToHex(hue, saturation, lightness) {
@@ -279,17 +275,23 @@
         let attempt = 0;
         while (attempt < 360) {
           const hue = ((extendedIndex + attempt) * 137.508 + 23) % 360;
+          if (hue < 20 || hue >= 330) {
+            attempt += 1;
+            continue;
+          }
           const lightness = 44 + ((Math.floor((extendedIndex + attempt) / 12) % 3) * 8);
           const candidate = hslToHex(hue, 68, lightness);
           if (!usedColors.has(candidate)) return candidate;
           attempt += 1;
         }
-        return hslToHex((index * 137.508) % 360, 68, 44);
+        return hslToHex(20 + ((index * 137.508) % 310), 68, 44);
       }
       const multiCompanyColor = "#f5f7fa";
       let positionMappings = new Map();
       let locationFilterMappings = [];
+      let warehouseLocationMappings = [];
       const positionsCsvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRnfNFfy3W73_dSCX3tV2nc9HCBwcov53G3HunFgXVoTJ2mk7EiLYDUA6pnq1m5VUUZx_Z-EB4xcqc0/pub?gid=0&single=true&output=csv";
+      const warehouseLocationsCsvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRnfNFfy3W73_dSCX3tV2nc9HCBwcov53G3HunFgXVoTJ2mk7EiLYDUA6pnq1m5VUUZx_Z-EB4xcqc0/pub?gid=155836578&single=true&output=csv";
 
       function rebuildLocationFilterOptions() {
         const companies = new Set(
@@ -420,47 +422,47 @@
       function getFilteredLocationMappings() {
         const selectedParts = locationFilters.map(({ select }) => select.value);
         const selectedCompany = companyFilter.value;
-        const selectedProduct = productFilter.value.trim().toLocaleLowerCase("pt-BR");
+        const selectedProductCode = productFilter.value.trim().toLocaleLowerCase("pt-BR");
         return locationFilterMappings.filter((mapping) =>
           (!selectedCompany || mapping.company === selectedCompany)
-          && matchesProductDescription(mapping.description, selectedProduct)
+          && matchesProductCode(mapping.code, selectedProductCode)
           && selectedParts.every((part, index) => !part || mapping.parts[index] === part),
         );
       }
 
-      function matchesProductDescription(description, searchTerm) {
-        return !searchTerm || description.toLocaleLowerCase("pt-BR") === searchTerm;
+      function matchesProductCode(code, searchTerm) {
+        return !searchTerm || (code ?? "").toLocaleLowerCase("pt-BR") === searchTerm;
       }
 
       function rebuildProductOptions() {
         const selectedParts = locationFilters.map(({ select }) => select.value);
         const selectedCompany = companyFilter.value;
         const searchTerm = productSearch.value.trim().toLocaleLowerCase("pt-BR");
-        const descriptions = new Set(
+        const codes = new Set(
           locationFilterMappings
             .filter((mapping) =>
               (!selectedCompany || mapping.company === selectedCompany)
               && selectedParts.every((part, index) => !part || mapping.parts[index] === part),
             )
-            .map(({ description }) => description)
-            .filter((description) =>
-              description && description.toLocaleLowerCase("pt-BR").includes(searchTerm),
+            .map(({ code }) => code)
+            .filter((code) =>
+              code && code.toLocaleLowerCase("pt-BR").includes(searchTerm),
             ),
         );
-        if (!descriptions.has(productFilter.value)) {
+        if (!codes.has(productFilter.value)) {
           productFilter.value = "";
-          productFilterValue.textContent = "Todos os produtos";
+          productFilterValue.textContent = "Todos os códigos";
         }
 
-        productOptions.replaceChildren(createProductOption("", "Todos os produtos"));
-        [...descriptions].sort((a, b) => a.localeCompare(b, "pt-BR")).forEach((description) => {
-          productOptions.appendChild(createProductOption(description, description));
+        productOptions.replaceChildren(createProductOption("", "Todos os códigos"));
+        [...codes].sort((a, b) => a.localeCompare(b, "pt-BR")).forEach((code) => {
+          productOptions.appendChild(createProductOption(code, code));
         });
-        if (descriptions.size === 0) {
+        if (codes.size === 0) {
           const emptyMessage = document.createElement("div");
           emptyMessage.className = "product-select-empty";
           emptyMessage.setAttribute("role", "status");
-          emptyMessage.textContent = "Nenhum produto encontrado";
+          emptyMessage.textContent = "Nenhum código encontrado";
           productOptions.appendChild(emptyMessage);
         }
       }
@@ -485,9 +487,9 @@
         }
       }
 
-      function selectProduct(description) {
-        productFilter.value = description;
-        productFilterValue.textContent = description || "Todos os produtos";
+      function selectProduct(code) {
+        productFilter.value = code;
+        productFilterValue.textContent = code || "Todos os códigos";
         productSearch.value = "";
         setProductSelectOpen(false);
         rebuildProductOptions();
@@ -507,26 +509,31 @@
         });
 
         const numberFormat = new Intl.NumberFormat("pt-BR");
+        const selectedParts = locationFilters.map(({ select }) => select.value);
+        const totalLocations = warehouseLocationMappings.filter(({ parts }) =>
+          selectedParts.every((part, index) => !part || parts[index] === part),
+        ).length;
         kpiCompanyCount.textContent = numberFormat.format(companies.size);
-        kpiLocationCount.textContent = numberFormat.format(locations.size);
+        kpiLocationCount.textContent = `${numberFormat.format(locations.size)} / ${numberFormat.format(totalLocations)}`;
         kpiSkuCount.textContent = numberFormat.format(skuCodes.size);
-        kpiOccupancy.textContent = new Intl.NumberFormat("pt-BR", {
+        kpiOccupancy.textContent = totalLocations === 0 ? "—" : new Intl.NumberFormat("pt-BR", {
           style: "percent",
           maximumFractionDigits: 1,
-        }).format(locations.size / TOTAL_WAREHOUSE_ADDRESSES);
+        }).format(locations.size / totalLocations);
       }
 
       function getCompanyColor(company) {
         return companyColors.get(company) ?? multiCompanyColor;
       }
 
-      function renderCompanyTable(tableBody, companyStats, metric) {
+      function renderCompanyTable(tableBody, companyStats) {
         const values = [...companyStats].map(([company, stats]) => ({
           company,
-          value: stats[metric].size,
-        })).sort((a, b) => b.value - a.value || a.company.localeCompare(b.company, "pt-BR"));
+          locationCount: stats.locations.size,
+          skuCount: stats.skus.size,
+        })).sort((a, b) => b.locationCount - a.locationCount || a.company.localeCompare(b.company, "pt-BR"));
         const numberFormat = new Intl.NumberFormat("pt-BR");
-        tableBody.replaceChildren(...values.map(({ company, value }) => {
+        tableBody.replaceChildren(...values.map(({ company, locationCount, skuCount }) => {
           const row = document.createElement("tr");
           const companyCell = document.createElement("td");
           const companyName = document.createElement("span");
@@ -542,10 +549,35 @@
           companyContent.append(colorSwatch, companyName);
           companyCell.appendChild(companyContent);
 
-          const valueCell = document.createElement("td");
-          valueCell.className = "company-count";
-          valueCell.textContent = numberFormat.format(value);
-          row.append(companyCell, valueCell);
+          const locationCell = document.createElement("td");
+          locationCell.className = "company-count";
+          locationCell.textContent = numberFormat.format(locationCount);
+          const skuCell = document.createElement("td");
+          skuCell.className = "company-count";
+          skuCell.textContent = numberFormat.format(skuCount);
+          row.append(companyCell, locationCell, skuCell);
+          return row;
+        }));
+      }
+
+      function renderProductTable(tableBody, mappings) {
+        const products = new Map();
+        mappings.forEach(({ code, description }) => {
+          if (code) products.set(code, description ?? "");
+        });
+
+        const sortedProducts = [...products].sort(([codeA], [codeB]) =>
+          codeA.localeCompare(codeB, "pt-BR"),
+        );
+        tableBody.replaceChildren(...sortedProducts.map(([code, description]) => {
+          const row = document.createElement("tr");
+          const skuCell = document.createElement("td");
+          skuCell.textContent = code;
+          skuCell.title = code;
+          const descriptionCell = document.createElement("td");
+          descriptionCell.textContent = description || "—";
+          descriptionCell.title = description;
+          row.append(skuCell, descriptionCell);
           return row;
         }));
       }
@@ -659,8 +691,8 @@
           if (code) stats.skus.add(code);
         });
 
-        renderCompanyTable(locationsByCompanyTable, companyStats, "locations");
-        renderCompanyTable(skusByCompanyTable, companyStats, "skus");
+        renderCompanyTable(locationsByCompanyTable, companyStats);
+        renderProductTable(productsTable, mappings);
         renderCustomerAbcChart(companyStats);
       }
 
@@ -671,12 +703,62 @@
       }
 
       async function loadPositionMappings() {
-        const response = await fetch(positionsCsvUrl, { cache: "no-cache" });
-        if (!response.ok) {
-          throw new Error(`A planilha respondeu com HTTP ${response.status}.`);
+        const [inventoryResponse, warehouseLocationsResponse] = await Promise.all([
+          fetch(positionsCsvUrl, { cache: "no-cache" }),
+          fetch(warehouseLocationsCsvUrl, { cache: "no-cache" }),
+        ]);
+        if (!inventoryResponse.ok) {
+          throw new Error(`A planilha de estoque respondeu com HTTP ${inventoryResponse.status}.`);
+        }
+        if (!warehouseLocationsResponse.ok) {
+          throw new Error(`A planilha de localizações respondeu com HTTP ${warehouseLocationsResponse.status}.`);
         }
 
-        const rows = parseCsvRows(await response.text());
+        const warehouseLocationRows = parseCsvRows(await warehouseLocationsResponse.text());
+        const warehouseLocationHeaders = warehouseLocationRows.shift()?.map((header) =>
+          header.replace(/^\uFEFF/, "").trim().toUpperCase(),
+        );
+        const warehouseLocationColumns = {
+          MAPA: warehouseLocationHeaders?.indexOf("MAPA") ?? -1,
+          LOCALIZACAO: warehouseLocationHeaders?.indexOf("LOCALIZACAO") ?? -1,
+        };
+        if (Object.values(warehouseLocationColumns).some((index) => index < 0)) {
+          throw new Error("A planilha de localizações precisa conter as colunas MAPA e LOCALIZACAO.");
+        }
+
+        const allWarehouseLocations = [];
+        const warehouseLocationsByMesh = new Map();
+        const warehouseLocationsByAddress = new Map();
+        warehouseLocationRows.forEach((row, index) => {
+          const meshName = row[warehouseLocationColumns.MAPA]?.trim();
+          const rawLocation = row[warehouseLocationColumns.LOCALIZACAO]?.trim();
+          const locationParts = rawLocation ? parseLocationParts(rawLocation) : [];
+          if (
+            !meshName
+            || !rawLocation
+            || locationParts.length > 5
+            || locationParts.some((part) => !part)
+          ) {
+            throw new Error(`Localização inválida na linha ${index + 2} da planilha de localizações.`);
+          }
+
+          const location = locationParts.join(" - ");
+          const paddedParts = [...locationParts, ...Array(5 - locationParts.length).fill("")];
+          const mapping = { meshName, location, parts: paddedParts };
+          const existingAddress = warehouseLocationsByAddress.get(location);
+          if (existingAddress && existingAddress.meshName !== meshName) {
+            throw new Error(`A localização "${rawLocation}" está associada a mais de um mesh na planilha de localizações.`);
+          }
+          allWarehouseLocations.push(mapping);
+          warehouseLocationsByAddress.set(location, mapping);
+          if (!warehouseLocationsByMesh.has(meshName)) warehouseLocationsByMesh.set(meshName, []);
+          warehouseLocationsByMesh.get(meshName).push(mapping);
+        });
+        if (allWarehouseLocations.length === 0) {
+          throw new Error("A planilha de localizações não contém endereços mapeados.");
+        }
+
+        const rows = parseCsvRows(await inventoryResponse.text());
         const headers = rows.shift()?.map((header) => header.replace(/^\uFEFF/, "").trim().toUpperCase());
         const columns = Object.fromEntries(
           ["MAPA", "LOCALIZACAO", "COD", "DESCRICAO", "QTD", "TIPO", "EMPRESA"]
@@ -692,21 +774,27 @@
         rows.forEach((row, index) => {
           const meshName = row[columns.MAPA]?.trim();
           const rawLocation = row[columns.LOCALIZACAO]?.trim();
-          const locationParts = rawLocation ? parseLocationParts(rawLocation) : [];
+          const rawLocationParts = rawLocation ? parseLocationParts(rawLocation) : [];
           const company = row[columns.EMPRESA]?.trim();
           const rawQuantity = row[columns.QTD]?.trim() ?? "";
           if (
             !meshName
             || !rawLocation
-            || locationParts.length > 5
-            || locationParts.some((part) => !part)
+            || rawLocationParts.length > 5
+            || rawLocationParts.some((part) => !part)
             || !company
           ) {
             throw new Error(`Dados inválidos na linha ${index + 2} da planilha.`);
           }
           const quantity = parseQuantity(rawQuantity, index + 2);
-          const location = locationParts.join(" - ");
-          const code = row[columns.COD]?.trim();
+          const rawLocationKey = rawLocationParts.join(" - ");
+          const catalogMapping = warehouseLocationsByMesh.get(meshName)
+            ?.find(({ location: mappedLocation }) => mappedLocation === rawLocationKey)
+            ?? warehouseLocationsByAddress.get(rawLocationKey);
+
+          const location = catalogMapping?.location ?? rawLocationKey;
+          const locationParts = catalogMapping?.parts ?? rawLocationParts;
+          const code = String(row[columns.COD] ?? "").trim();
           const item = {
             code,
             description: row[columns.DESCRICAO]?.trim() ?? "",
@@ -715,28 +803,31 @@
             company,
           };
           const paddedParts = [...locationParts, ...Array(5 - locationParts.length).fill("")];
-          filterMappings.push({
-            location,
-            parts: paddedParts,
-            company,
-            code,
-            description: item.description,
-            quantity,
-          });
+          if (catalogMapping) {
+            filterMappings.push({
+              location,
+              parts: paddedParts,
+              company,
+              code,
+              description: item.description,
+              quantity,
+            });
+          }
           if (!itemsByLocation.has(location)) itemsByLocation.set(location, []);
           itemsByLocation.get(location).push(item);
-          if (meshName.toUpperCase() === "SEM ENDEREÇO") return;
+          if (!catalogMapping && meshName.toUpperCase() === "SEM ENDEREÇO") return;
 
-          const existingMapping = mappings.get(meshName);
+          const mappedMeshName = catalogMapping?.meshName ?? meshName;
+          const existingMapping = mappings.get(mappedMeshName);
           if (existingMapping && existingMapping.location !== location) {
-            throw new Error(`O mesh "${meshName}" está associado a mais de uma localização na planilha.`);
+            throw new Error(`O mesh "${mappedMeshName}" está associado a mais de uma localização na planilha.`);
           }
           if (existingMapping) {
             existingMapping.companies.add(company);
           } else {
-            mappings.set(meshName, {
+            mappings.set(mappedMeshName, {
               location,
-              parts: paddedParts,
+              parts: catalogMapping?.parts ?? paddedParts,
               companies: new Set([company]),
             });
           }
@@ -752,6 +843,7 @@
         return {
           mappings,
           filterMappings,
+          warehouseLocationMappings: allWarehouseLocations,
         };
       }
 
@@ -838,10 +930,10 @@
 
         const selectedParts = locationFilters.map(({ select }) => select.value);
         const selectedCompany = companyFilter.value;
-        const selectedProduct = productFilter.value.trim().toLocaleLowerCase("pt-BR");
+        const selectedProductCode = productFilter.value.trim().toLocaleLowerCase("pt-BR");
         const hasSelection = selectedParts.some(Boolean)
           || Boolean(selectedCompany)
-          || Boolean(selectedProduct);
+          || Boolean(selectedProductCode);
         clearPositionFilterButtons.forEach((button) => {
           button.classList.toggle("is-visible", hasSelection);
         });
@@ -862,8 +954,8 @@
           if (
             !mapping
             || (selectedCompany && !mapping.companies.includes(selectedCompany))
-            || (selectedProduct && !mapping.items.some(({ description }) =>
-              matchesProductDescription(description, selectedProduct)))
+            || (selectedProductCode && !mapping.items.some(({ code }) =>
+              matchesProductCode(code, selectedProductCode)))
             || !selectedParts.every((part, index) => !part || mapping.parts[index] === part)
           ) return;
 
@@ -1031,6 +1123,7 @@
           const positionData = await loadPositionMappings();
           positionMappings = positionData.mappings;
           locationFilterMappings = positionData.filterMappings;
+          warehouseLocationMappings = positionData.warehouseLocationMappings;
           rebuildProductOptions();
           renderDashboardKpis(getFilteredLocationMappings());
         } catch (error) {
@@ -1127,9 +1220,9 @@
         }
       });
       productSearch.addEventListener("input", () => {
-        const selectedDescription = productFilter.value;
+        const selectedCode = productFilter.value;
         rebuildProductOptions();
-        if (productFilter.value !== selectedDescription) {
+        if (productFilter.value !== selectedCode) {
           updateDashboardForFilters();
           applyPositionFilter();
         }
@@ -1195,7 +1288,7 @@
         companyFilter.value = "";
         productSearch.value = "";
         productFilter.value = "";
-        productFilterValue.textContent = "Todos os produtos";
+        productFilterValue.textContent = "Todos os códigos";
         setProductSelectOpen(false);
         rebuildLocationFilterOptions();
         updateDashboardForFilters();
