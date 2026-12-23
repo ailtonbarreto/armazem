@@ -3,7 +3,7 @@
 :root {
   --layout-gap: 24px;
   --workspace-inline-padding: clamp(16px, 3vw, 40px);
-  --workspace-inline-padding-left: clamp(44px, 3vw, 48px);
+  --workspace-inline-padding-left: clamp(16px, 3vw, 40px);
   --dashboard-kpi-top-padding: var(--layout-gap);
   --brand-navy: #0b2e3d;
   --brand-orange: #f58220;
@@ -199,6 +199,23 @@ button {
   background: var(--app-background);
 }
 
+.dashboard-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(20px, 2.4vw, 28px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.dashboard-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .kpi-card {
   position: relative;
   display: flex;
@@ -265,19 +282,40 @@ button {
 }
 
 .filters-button {
-  position: absolute;
-  z-index: 4;
-  top: calc(var(--dashboard-kpi-top-padding) - 8px);
-  left: 0;
-  display: flex;
-  width: 36px;
-  min-height: 38px;
+  display: inline-flex;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
   align-items: center;
   justify-content: center;
   padding: 0;
-  background: none;
+  border-color: var(--border-color);
+  border-radius: 9px;
+  background: var(--surface);
   color: var(--brand-orange);
-  font-size: 12px;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.dashboard-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.dashboard-actions .dashboard-clear-filters {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 9px;
+  font-size: 20px;
+}
+
+.filters-button:hover {
+  border-color: rgba(245, 130, 32, 0.45);
+  background: rgba(245, 130, 32, 0.12);
 }
 
 
@@ -544,7 +582,7 @@ button {
 
 .position-filter {
   width: 100%;
-  height: 100%;
+  max-height: calc(100vh - 92px);
   margin: 0;
   padding: 16px;
   overflow-y: auto;
@@ -552,29 +590,31 @@ button {
 
 .filter-dialog {
   position: fixed;
-  inset: 0 auto 0 0;
-  width: min(390px, 100vw);
-  height: 100vh;
-  max-height: 100vh;
+  inset: 50% auto auto 50%;
+  width: min(390px, calc(100vw - 32px));
+  max-height: calc(100vh - 92px);
   margin: 0;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--border-color);
-  border-radius: 0 14px 14px 0;
+  border-radius: 14px;
   background: var(--surface);
   color: var(--text-primary);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
-  transform: translateX(-100%);
-  transition: transform 220ms ease;
+  transform: translate(-50%, calc(-50% - 6px));
+  opacity: 0;
+  transition: transform 180ms ease, opacity 180ms ease;
 }
 
 .filter-dialog[open] {
-  transform: translateX(0);
+  transform: translate(-50%, -50%);
+  opacity: 1;
 }
 
 @starting-style {
   .filter-dialog[open] {
-    transform: translateX(-100%);
+    transform: translate(-50%, calc(-50% - 6px));
+    opacity: 0;
   }
 }
 
@@ -783,16 +823,6 @@ button {
   transition: background 160ms ease;
 }
 
-.position-filter-clear-sidebar {
-  width: 100%;
-  justify-content: flex-start;
-  margin-top: 12px;
-}
-
-.position-filter-clear-sidebar span:last-child {
-  font-weight: 700;
-}
-
 .position-filter-close {
   display: inline-flex;
   width: 38px;
@@ -912,6 +942,7 @@ kbd {
 @media (max-width: 680px) {
   .app-shell {
     --dashboard-kpi-top-padding: 10px;
+    --workspace-inline-padding-left: 8px;
   }
 
   .workspace {
@@ -979,7 +1010,11 @@ kbd {
   .dashboard-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--layout-gap);
-    padding: var(--dashboard-kpi-top-padding) 8px 0 var(--workspace-inline-padding-left);
+    padding: var(--dashboard-kpi-top-padding) 8px 0;
+  }
+
+  .dashboard-title {
+    font-size: clamp(16px, 5vw, 20px);
   }
 
   .workspace {
@@ -1009,11 +1044,14 @@ kbd {
   }
 
   .position-filter {
+    max-height: calc(100vh - 74px);
     padding: 12px;
   }
 
   .filter-dialog {
+    inset: 50% auto auto 50%;
     width: min(90vw, 390px);
+    max-height: calc(100vh - 74px);
   }
 
   .fullscreen-button {

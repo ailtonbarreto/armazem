@@ -20,11 +20,18 @@
   </head>
   <body>
     <main class="app-shell">
-      <button id="filters-button" class="button filters-button" type="button" aria-label="Abrir filtros" title="Abrir filtros" aria-haspopup="dialog" aria-expanded="false" aria-controls="filter-dialog">
-        <span class="material-symbols-rounded" aria-hidden="true">menu</span>
-      </button>
-
       <section class="dashboard-kpis" aria-label="Indicadores do estoque">
+        <div class="dashboard-heading">
+          <h1 class="dashboard-title">Painel analítico Armazém Logton</h1>
+          <div class="dashboard-actions">
+            <button id="clear-filters-button" class="position-filter-clear dashboard-clear-filters clear-position-filter-button" type="button" aria-label="Remover filtros aplicados" title="Remover filtros aplicados">
+              <span class="material-symbols-rounded" aria-hidden="true">delete</span>
+            </button>
+            <button id="filters-button" class="button filters-button" type="button" aria-label="Abrir filtros" title="Abrir filtros" aria-haspopup="dialog" aria-expanded="false" aria-controls="filter-dialog">
+              <span class="material-symbols-rounded" aria-hidden="true">filter_list</span>
+            </button>
+          </div>
+        </div>
         <article class="kpi-card">
           <span class="material-symbols-rounded kpi-icon" aria-hidden="true">domain</span>
           <span class="kpi-label">Empresas</span>
@@ -151,10 +158,6 @@
               <select id="position-filter"><option value="">Todas as posições</option></select>
             </div>
           </div>
-          <button id="clear-sidebar-filters" class="position-filter-clear position-filter-clear-sidebar clear-position-filter-button" type="button" aria-label="Remover filtros aplicados" title="Remover filtros aplicados">
-            <span class="material-symbols-rounded" aria-hidden="true">delete</span>
-            <span>Remover filtros</span>
-          </button>
         </section>
       </dialog>
     </main>
